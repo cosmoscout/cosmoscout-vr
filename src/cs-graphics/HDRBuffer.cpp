@@ -16,6 +16,7 @@
 #include <VistaKernel/VistaSystem.h>
 #include <VistaOGLExt/VistaFramebufferObj.h>
 #include <VistaOGLExt/VistaGLSLShader.h>
+#include <VistaOGLExt/VistaTexture.h>
 
 #include <chrono>
 
@@ -25,8 +26,7 @@ namespace cs::graphics {
 
 HDRBuffer::HDRBuffer(uint32_t multiSamples, bool highPrecision)
     : mMultiSamples(multiSamples)
-    , mHighPrecision(highPrecision) {
-}
+    , mHighPrecision(highPrecision) {}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 

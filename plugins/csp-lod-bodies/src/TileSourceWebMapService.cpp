@@ -14,18 +14,17 @@
 #include "../../../src/cs-utils/filesystem.hpp"
 #include "../../../src/cs-utils/utils.hpp"
 
-#include <boost/filesystem.hpp>
-#include <curlpp/Easy.hpp>
-#include <curlpp/Info.hpp>
-#include <curlpp/Infos.hpp>
-#include <curlpp/Options.hpp>
-#include <curlpp/cURLpp.hpp>
+#include <cstring>
+#include <curlcpp/curl_easy.h>
+#include <curlcpp/curl_easy_info.h>
+#include <curlcpp/curl_info.h>
+#include <curlcpp/curl_option.h>
 #include <fstream>
 #include <sstream>
 
 #define STB_IMAGE_IMPLEMENTATION
-#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image.h>
+#undef STB_IMAGE_IMPLEMENTATION
 
 #include <tiffio.h>
 
@@ -72,7 +71,7 @@ bool loadImpl(TileSourceWebMapService* source, BaseTileData* tile, TileId const&
       // This is also not critical. Something went wrong - we will just remove the cache file and
       // will try to download it later again if it's requested once more.
       logger().debug("Tile loading failed: Removing invalid cache file '{}'.", *cacheFile);
-      boost::filesystem::remove(*cacheFile);
+      std::filesystem::remove(*cacheFile);
       return false;
     }
 
@@ -84,7 +83,7 @@ bool loadImpl(TileSourceWebMapService* source, BaseTileData* tile, TileId const&
     int imagelength{};
     if (TIFFGetField(data, TIFFTAG_IMAGELENGTH, &imagelength) == 0) {
       logger().debug("TIFFGetField failed: Removing invalid cache file '{}'.", *cacheFile);
-      boost::filesystem::remove(*cacheFile);
+      std::filesystem::remove(*cacheFile);
       return false;
     }
     int tiffReturn{};
@@ -111,7 +110,7 @@ bool loadImpl(TileSourceWebMapService* source, BaseTileData* tile, TileId const&
     }
     if (tiffReturn == -1) {
       logger().debug("TIFFReadScanline failed: Removing invalid cache file '{}'.", *cacheFile);
-      boost::filesystem::remove(*cacheFile);
+      std::filesystem::remove(*cacheFile);
       return false;
     }
 
@@ -132,7 +131,27 @@ bool loadImpl(TileSourceWebMapService* source, BaseTileData* tile, TileId const&
       // This is also not critical. Something went wrong - we will just remove the cache file and
       // will try to download it later again if it's requested once more.
       logger().debug("Tile loading failed: Removing invalid cache file '{}'.", *cacheFile);
-      boost::filesystem::remove(*cacheFile);
+      std::filesystem::remove(*cacheFile);
+      return false;
+    }
+
+    bool isCompletelyWhiteTile = true;
+    // Iterate through pixel values and stop after one non-white pixel in tile
+    for (int i = 0; i < width * height; ++i) {
+      auto pixel = reinterpret_cast<uint8_t*>(data) + i * 4;
+      if (pixel[0] != 255 || pixel[1] != 255 || pixel[2] != 255 || pixel[3] != 255) {
+        isCompletelyWhiteTile = false;
+        break;
+      }
+    }
+    if (isCompletelyWhiteTile) {
+      logger().debug(
+          "Failed to parse tile data: File '{}' is completely white and most likely corrupt.",
+          *cacheFile);
+      source->markTileDataAsInvalid(*cacheFile);
+      if (std::filesystem::remove(*cacheFile) == 0) {
+        logger().debug("Failed to remove tile data: File '{}'", *cacheFile);
+      }
       return false;
     }
 
@@ -232,8 +251,7 @@ std::mutex TileSourceWebMapService::mFileSystemMutex;
 
 TileSourceWebMapService::TileSourceWebMapService(uint32_t resolution)
     : mThreadPool(32)
-    , mResolution(resolution) {
-}
+    , mResolution(resolution) {}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -246,7 +264,7 @@ TileSourceWebMapService::TileSourceWebMapService(uint32_t resolution)
     return loadImpl<glm::u8vec4>(this, tileId);
   }
 
-  throw std::domain_error(fmt::format("Unsupported format: {}!", mFormat));
+  throw std::domain_error(std::format("Unsupported format: {}!", static_cast<int>(mFormat)));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -347,11 +365,10 @@ std::optional<std::string> TileSourceWebMapService::loadData(TileId const& tileI
       << "&width=" << mResolution << "&height=" << mResolution
       << "&srs=EPSG:900914&format=" << mimeType;
 
-  auto cacheFilePath(boost::filesystem::path(cacheFile.str()));
+  auto cacheFilePath(std::filesystem::path(cacheFile.str()));
 
   // The file is already there, we can return it.
-  if (boost::filesystem::exists(cacheFilePath) &&
-      boost::filesystem::file_size(cacheFile.str()) > 0) {
+  if (std::filesystem::exists(cacheFilePath) && std::filesystem::file_size(cacheFile.str()) > 0) {
     return cacheFile.str();
   }
 
@@ -365,20 +382,20 @@ std::optional<std::string> TileSourceWebMapService::loadData(TileId const& tileI
     std::unique_lock<std::mutex> lock(mFileSystemMutex);
 
     // Try to create the cache directory if necessary.
-    auto cacheDirPath(boost::filesystem::absolute(boost::filesystem::path(cacheDir.str())));
-    if (!(boost::filesystem::exists(cacheDirPath))) {
+    auto cacheDirPath(std::filesystem::absolute(std::filesystem::path(cacheDir.str())));
+    if (!(std::filesystem::exists(cacheDirPath))) {
       try {
         cs::utils::filesystem::createDirectoryRecursively(
-            cacheDirPath, boost::filesystem::perms::all_all);
+            cacheDirPath, std::filesystem::perms::all);
       } catch (std::exception& e) {
-        throw std::runtime_error(fmt::format("Failed to create cache directory '{}'!", e.what()));
+        throw std::runtime_error(std::format("Failed to create cache directory '{}'!", e.what()));
       }
     }
 
     // The file is there but obviously corrupt. Remove it.
-    if (boost::filesystem::exists(cacheFilePath) &&
-        boost::filesystem::file_size(cacheFile.str()) == 0) {
-      boost::filesystem::remove(cacheFilePath);
+    if (std::filesystem::exists(cacheFilePath) &&
+        std::filesystem::file_size(cacheFile.str()) == 0) {
+      std::filesystem::remove(cacheFilePath);
     }
   }
 
@@ -388,18 +405,37 @@ std::optional<std::string> TileSourceWebMapService::loadData(TileId const& tileI
     out.open(cacheFile.str(), std::ofstream::out | std::ofstream::binary);
 
     if (!out) {
-      throw std::runtime_error(fmt::format(
+      throw std::runtime_error(std::format(
           "Failed to download tile data: Cannot open '{}' for writing!", cacheFile.str()));
     }
 
-    curlpp::Easy request;
-    request.setOpt(curlpp::options::Url(url.str()));
-    request.setOpt(curlpp::options::WriteStream(&out));
-    request.setOpt(curlpp::options::NoSignal(true));
+    // Check if we already had an error with this tile cache file in the past
+    if (mLastTimeTileFailed.find(cacheFilePath) != mLastTimeTileFailed.end()) {
+      auto cooldownTime = std::chrono::seconds(3);
+      auto timeNow      = std::chrono::system_clock::now();
+      if (timeNow - mLastTimeTileFailed[cacheFilePath] < cooldownTime) {
+        logger().warn(
+            "Failed to download tile data: Waiting for '{}' to cool down", cacheFile.str());
+        // Sleep for the rest of the cooldown time (plus a little longer 500ms)
+        std::this_thread::sleep_until(
+            mLastTimeTileFailed[cacheFilePath] + cooldownTime + std::chrono::milliseconds(500));
+      }
+      mLastTimeTileFailed.erase(cacheFilePath);
+    }
+
+    std::ostringstream                 headerSink;
+    curl::curl_ios<std::ostringstream> headerWriter(headerSink);
+
+    curl::curl_ios<std::ostream> bodyWriter(out);
+    curl::curl_easy              request(bodyWriter);
+    request.add<CURLOPT_URL>(url.str().c_str());
+    request.add<CURLOPT_NOSIGNAL>(true);
+    request.add<CURLOPT_HEADERDATA>(headerWriter.get_stream());
+    request.add<CURLOPT_HEADERFUNCTION>(headerWriter.get_function());
 
     request.perform();
 
-    auto contentType = curlpp::Info<CURLINFO_CONTENT_TYPE, std::string>::get(request);
+    auto contentType = request.get_info<CURLINFO_CONTENT_TYPE>().get();
 
     fail = !cs::utils::contains(contentType, "image/png") &&
            !cs::utils::contains(contentType, "image/tiff");
@@ -414,11 +450,11 @@ std::optional<std::string> TileSourceWebMapService::loadData(TileId const& tileI
     throw std::runtime_error(sstr.str());
   }
 
-  boost::filesystem::perms filePerms =
-      boost::filesystem::perms::owner_read | boost::filesystem::perms::owner_write |
-      boost::filesystem::perms::group_read | boost::filesystem::perms::group_write |
-      boost::filesystem::perms::others_read | boost::filesystem::perms::others_write;
-  boost::filesystem::permissions(cacheFilePath, filePerms);
+  std::filesystem::perms filePerms =
+      std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+      std::filesystem::perms::group_read | std::filesystem::perms::group_write |
+      std::filesystem::perms::others_read | std::filesystem::perms::others_write;
+  std::filesystem::permissions(cacheFilePath, filePerms);
 
   return cacheFile.str();
 }
@@ -426,7 +462,7 @@ std::optional<std::string> TileSourceWebMapService::loadData(TileId const& tileI
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /* virtual */ void TileSourceWebMapService::loadTileAsync(TileId const& tileId, OnLoadCallback cb) {
-  mThreadPool.enqueue([=]() {
+  mThreadPool.enqueue([this, tileId, cb]() {
     auto tile = loadTile(tileId);
     cb(tileId, std::move(tile));
   });
@@ -491,6 +527,12 @@ bool TileSourceWebMapService::isSame(TileSource const* other) const {
 
   return casted != nullptr && mUrl == casted->mUrl && mCache == casted->mCache &&
          mLayers == casted->mLayers && mFormat == casted->mFormat;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void TileSourceWebMapService::markTileDataAsInvalid(std::filesystem::path const& TileDataPath) {
+  mLastTimeTileFailed[TileDataPath] = std::chrono::system_clock::now();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

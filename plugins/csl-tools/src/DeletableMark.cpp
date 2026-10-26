@@ -32,24 +32,6 @@ DeletableMark::DeletableMark(std::shared_ptr<cs::core::InputManager> pInputManag
     , mGuiArea(new cs::gui::WorldSpaceGuiArea(65, 75))
     , mGuiItem(new cs::gui::GuiItem("file://../share/resources/gui/deletable_mark.html")) {
 
-  initData();
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
-
-DeletableMark::~DeletableMark() {
-  if (mGuiNode) {
-    mGuiItem->unregisterCallback("deleteMe");
-    mInputManager->unregisterSelectable(mGuiNode);
-    mGuiArea->removeItem(mGuiItem.get());
-
-    delete mGuiNode;
-  }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void DeletableMark::initData() {
   auto* pSG = GetVistaSystem()->GetGraphicsManager()->GetSceneGraph();
 
   auto* pGuiTransform = pSG->NewTransformNode(mTransform.get());
@@ -72,6 +54,7 @@ void DeletableMark::initData() {
   VistaOpenSGMaterialTools::SetSortKeyOnSubtree(
       pGuiTransform, static_cast<int>(cs::utils::DrawOrder::eTransparentItems));
 
+  mGuiItem->waitForFinishedLoading();
   mGuiItem->registerCallback("deleteMe", "Call this to remove the tool.", std::function([this]() {
     if (pDeletable.get()) {
       pShouldDelete = true;
@@ -80,7 +63,7 @@ void DeletableMark::initData() {
 
   pSelected.connect([this](bool val) {
     if (pDeletable.get()) {
-      mGuiItem->callJavascript("setMinimized", !val);
+      mGuiItem->callJavaScript("setMinimized", !val);
     }
   });
 
@@ -89,6 +72,18 @@ void DeletableMark::initData() {
       pSelected = false;
     }
   });
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+DeletableMark::~DeletableMark() {
+  if (mGuiNode) {
+    mGuiItem->unregisterCallback("deleteMe");
+    mInputManager->unregisterSelectable(mGuiNode);
+    mGuiArea->removeItem(mGuiItem.get());
+
+    delete mGuiNode;
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

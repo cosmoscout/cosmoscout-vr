@@ -32,8 +32,8 @@ FlagTool::FlagTool(std::shared_ptr<cs::core::InputManager> pInputManager,
     : Mark(std::move(pInputManager), std::move(pSolarSystem), std::move(settings),
           std::move(objectName))
     , mGuiArea(std::make_unique<cs::gui::WorldSpaceGuiArea>(600, 400))
-    , mGuiItem(std::make_unique<cs::gui::GuiItem>(
-          "file://{toolZoom}../share/resources/gui/flag.html", true)) {
+    , mGuiItem(
+          std::make_unique<cs::gui::GuiItem>("file://{toolZoom}../share/resources/gui/flag.html")) {
   auto* pSG = GetVistaSystem()->GetGraphicsManager()->GetSceneGraph();
 
   mGuiTransform.reset(pSG->NewTransformNode(mTransform.get()));
@@ -52,7 +52,7 @@ FlagTool::FlagTool(std::shared_ptr<cs::core::InputManager> pInputManager,
   mGuiItem->setCanScroll(false);
   mGuiItem->waitForFinishedLoading();
 
-  // We use a zoom factor of 2.0 in order to increae the DPI of our world space UIs.
+  // We use a zoom factor of 2.0 in order to increase the DPI of our world space UIs.
   mGuiItem->setZoomFactor(2.0);
 
   mGuiItem->registerCallback("deleteMe", "Call this to delete the tool.",
@@ -61,7 +61,7 @@ FlagTool::FlagTool(std::shared_ptr<cs::core::InputManager> pInputManager,
 
   // Update text.
   mTextConnection = pText.connectAndTouch(
-      [this](std::string const& value) { mGuiItem->callJavascript("setText", value); });
+      [this](std::string const& value) { mGuiItem->callJavaScript("setText", value); });
 
   mGuiItem->registerCallback("onSetText",
       "This is called whenever the text input of the tool's name changes.",
@@ -73,7 +73,7 @@ FlagTool::FlagTool(std::shared_ptr<cs::core::InputManager> pInputManager,
     auto object = mSolarSystem->getObject(getObjectName());
     if (object) {
       double h = object->getSurface() ? object->getSurface()->getHeight(lngLat) : 0.0;
-      mGuiItem->callJavascript("setPosition", cs::utils::convert::toDegrees(lngLat.x),
+      mGuiItem->callJavaScript("setPosition", cs::utils::convert::toDegrees(lngLat.x),
           cs::utils::convert::toDegrees(lngLat.y), h);
     }
   });
@@ -85,11 +85,11 @@ FlagTool::FlagTool(std::shared_ptr<cs::core::InputManager> pInputManager,
     }
   });
 
-  pMinimized.connect([this](bool val) { mGuiItem->callJavascript("setMinimized", val); });
+  pMinimized.connect([this](bool val) { mGuiItem->callJavaScript("setMinimized", val); });
 
   mGuiItem->registerCallback("minimizeMe", "Call this to minimize the flag.",
       std::function([this]() { pMinimized = true; }));
-  mGuiItem->callJavascript("setActivePlanet", getObjectName());
+  mGuiItem->callJavaScript("setActivePlanet", getObjectName());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -15,13 +15,12 @@ namespace cs::utils {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 Downloader::Downloader(size_t threadCount)
-    : mThreadPool(threadCount) {
-}
+    : mThreadPool(threadCount) {}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Downloader::download(std::string const& url, std::string const& file) {
-  if (boost::filesystem::exists(file)) {
+  if (std::filesystem::exists(file)) {
     return;
   }
 

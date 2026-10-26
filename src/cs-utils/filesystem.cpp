@@ -9,29 +9,25 @@
 
 #include "utils.hpp"
 
-#include <curlpp/Easy.hpp>
-#include <curlpp/Info.hpp>
-#include <curlpp/Infos.hpp>
-#include <curlpp/Options.hpp>
+#include <curlcpp/curl_easy.h>
+#include <curlcpp/curl_option.h>
 
-#include <cmath>
 #include <fstream>
 #include <iostream>
-#include <fstream>
 
 namespace cs::utils::filesystem {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void createDirectoryRecursively(
-    boost::filesystem::path const& path, boost::filesystem::perms permissions) {
+    std::filesystem::path const& path, std::filesystem::perms permissions) {
 
-  if (!boost::filesystem::exists(path.parent_path())) {
+  if (!std::filesystem::exists(path.parent_path())) {
     createDirectoryRecursively(path.parent_path(), permissions);
   }
 
-  boost::filesystem::create_directory(path);
-  boost::filesystem::permissions(path, permissions);
+  std::filesystem::create_directory(path);
+  std::filesystem::permissions(path, permissions);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -39,11 +35,11 @@ void createDirectoryRecursively(
 std::set<std::string> listFiles(std::string const& directory, std::regex const& regex) {
   std::set<std::string> result;
 
-  for (auto& p : boost::filesystem::directory_iterator(directory)) {
-    auto path = p.path().generic_path();
+  for (auto& p : std::filesystem::directory_iterator(directory)) {
 
-    if (std::regex_match(path.string(), regex) && boost::filesystem::is_regular_file(path)) {
-      result.insert(path.string());
+    if (auto const& path = p.path();
+        std::regex_match(path.string(), regex) && std::filesystem::is_regular_file(path)) {
+      result.insert(path.generic_string());
     }
   }
 
@@ -55,10 +51,10 @@ std::set<std::string> listFiles(std::string const& directory, std::regex const& 
 std::set<std::string> listDirs(std::string const& directory, std::regex const& regex) {
   std::set<std::string> result;
 
-  for (auto& p : boost::filesystem::directory_iterator(directory)) {
-    auto path = p.path().generic_path();
-    if (std::regex_match(path.string(), regex) && boost::filesystem::is_directory(path)) {
-      result.insert(path.string());
+  for (auto& p : std::filesystem::directory_iterator(directory)) {
+    if (auto const& path = p.path();
+        std::regex_match(path.string(), regex) && std::filesystem::is_directory(path)) {
+      result.insert(path.generic_string());
     }
   }
 
@@ -90,27 +86,35 @@ void writeStringToFile(std::string const& filePath, std::string const& content) 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static int progressWrapper(
+    void* data, curl_off_t dlTotal, curl_off_t dlNow, curl_off_t, curl_off_t) {
+  auto* callback = static_cast<std::function<void(double, double)> const*>(data);
+  (*callback)(static_cast<double>(dlNow), static_cast<double>(dlTotal));
+  return 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void downloadFile(std::string const& url, std::string const& destination,
     std::function<void(double, double)> const& progressCallback) {
-  createDirectoryRecursively(boost::filesystem::path(destination).parent_path());
+  createDirectoryRecursively(std::filesystem::path(destination).parent_path());
   std::ofstream stream(destination, std::ofstream::out | std::ofstream::binary);
 
   if (!stream) {
     throw std::runtime_error("Failed to open " + destination + " for downloading " + url + "!");
   }
 
-  curlpp::Easy request;
-  request.setOpt(curlpp::options::Url(url));
-  request.setOpt(curlpp::options::WriteStream(&stream));
-  request.setOpt(curlpp::options::NoSignal(true));
-  request.setOpt(curlpp::options::NoProgress(false));
-  request.setOpt(curlpp::options::SslVerifyPeer(false));
-  request.setOpt(curlpp::options::FollowLocation(true));
-  request.setOpt(curlpp::options::ProgressFunction(
-      [&](double a, double b, double /*unused*/, double /*unused*/) {
-        progressCallback(b, a);
-        return 0;
-      }));
+  curl::curl_ios<std::ostream> streamIos(stream);
+
+  curl::curl_easy request(streamIos);
+  request.add<CURLOPT_URL>(url.c_str());
+  request.add<CURLOPT_NOSIGNAL>(true);
+  request.add<CURLOPT_NOPROGRESS>(false);
+  request.add<CURLOPT_SSL_VERIFYPEER>(false);
+  request.add<CURLOPT_FOLLOWLOCATION>(true);
+  request.add<CURLOPT_XFERINFOFUNCTION>(&progressWrapper);
+  request.add<CURLOPT_PROGRESSDATA>(
+      curl::detail::Option_type<CURLOPT_XFERINFODATA>(&progressCallback));
 
   request.perform();
 }

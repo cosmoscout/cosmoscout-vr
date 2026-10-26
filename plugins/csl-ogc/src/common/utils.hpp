@@ -35,8 +35,7 @@ struct CSL_OGC_EXPORT Bounds2D {
       : mMinLon(minLon)
       , mMaxLon(maxLon)
       , mMinLat(minLat)
-      , mMaxLat(maxLat) {
-  }
+      , mMaxLat(maxLat) {}
 
   bool operator!=(const Bounds2D& rhs) const {
     return mMinLon != rhs.mMinLon || mMaxLon != rhs.mMaxLon || mMinLat != rhs.mMinLat ||
@@ -96,10 +95,10 @@ struct CSL_OGC_EXPORT Duration {
 
 /// Struct of timeintervals of the data set.
 struct CSL_OGC_EXPORT TimeInterval {
-  boost::posix_time::ptime mStartTime;      ///< The beginning of the interval.
-  boost::posix_time::ptime mEndTime;        ///< The end of the interval.
-  std::string              mFormat;         ///< The string format of time values.
-  Duration                 mSampleDuration; ///< The duration of one sample in WMS interval.
+  std::chrono::utc_clock::time_point mStartTime;    ///< The beginning of the interval.
+  std::chrono::utc_clock::time_point mEndTime;      ///< The end of the interval.
+  std::chrono::utc_clock::duration mSampleDuration; ///< The duration of one sample in WMS interval.
+  std::string                      mFormat;         ///< The string format of time values.
 
   inline bool operator==(const TimeInterval& rhs) const {
     return mStartTime == rhs.mStartTime && mEndTime == rhs.mEndTime && mFormat == rhs.mFormat &&
@@ -127,7 +126,7 @@ struct CSL_OGC_EXPORT TimeInterval {
 namespace utils {
 
 /// Create formatted date, time string from time value.
-std::string CSL_OGC_EXPORT timeToString(std::string const& format, boost::posix_time::ptime time);
+std::string CSL_OGC_EXPORT timeToString(std::string const& format, std::chrono::utc_clock::time_point time);
 
 /// Match years, months, days, etc. in regex input string and calculate duration.
 void CSL_OGC_EXPORT matchDuration(
@@ -137,7 +136,7 @@ void CSL_OGC_EXPORT matchDuration(
 void CSL_OGC_EXPORT timeDuration(std::string const& isoString, Duration& duration);
 
 /// Convert date from string to time.
-void CSL_OGC_EXPORT convertIsoDate(std::string& date, boost::posix_time::ptime& time);
+void CSL_OGC_EXPORT convertIsoDate(std::string& date, std::chrono::utc_clock::time_point& time);
 
 /// Parse time intervals from string.
 void CSL_OGC_EXPORT parseIsoString(
@@ -146,14 +145,14 @@ void CSL_OGC_EXPORT parseIsoString(
 /// Check whether the given time is inside one of the time intervals.
 /// Then calculate the start time of the current sample if it is in the interval.
 /// If the time is in an interval, the 'foundInterval' parameter will be set to it.
-bool CSL_OGC_EXPORT timeInIntervals(boost::posix_time::ptime& time,
+bool CSL_OGC_EXPORT timeInIntervals(std::chrono::utc_clock::time_point& time,
     std::vector<TimeInterval> const& timeIntervals, TimeInterval& foundInterval);
 
 /// Adds the interval duration to the given time.
 /// The duration can be either in years, months or in time_duration.
 /// Adds the interval multiple times, if it is specified (e.g. for pre-fetch).
-boost::posix_time::ptime CSL_OGC_EXPORT addDurationToTime(
-    boost::posix_time::ptime time, Duration const& duration, int multiplier = 1);
+std::chrono::utc_clock::time_point CSL_OGC_EXPORT addDurationToTime(
+    std::chrono::utc_clock::time_point time, std::chrono::utc_clock::duration, int multiplier = 1);
 
 /// Tries to get a nested element.
 /// Starts at baseElement and then descends into the children given as childPath.

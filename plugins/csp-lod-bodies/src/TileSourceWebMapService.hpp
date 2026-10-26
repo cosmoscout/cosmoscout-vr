@@ -12,7 +12,9 @@
 #include "TileData.hpp"
 #include "TileSource.hpp"
 
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <optional>
 #include <string>
 
@@ -31,11 +33,9 @@ class TileSourceWebMapService : public TileSource {
 
   ~TileSourceWebMapService() override = default;
 
-  void init() override {
-  }
+  void init() override {}
 
-  void fini() override {
-  }
+  void fini() override {}
 
   std::shared_ptr<BaseTileData> loadTile(TileId const& tileId) override;
 
@@ -70,6 +70,12 @@ class TileSourceWebMapService : public TileSource {
   // writable) a std::runtime_error is thrown.
   std::optional<std::string> loadData(TileId const& tileId, int x, int y);
 
+  // This will mark a previously downloaded tile file as invalid together with the current
+  // timestamp. This information is used to avoid quering the same tile immediately after we've
+  // received invalid data from server Tracking the time of the last error allows us to apply a kind
+  // of cooldown mechanism
+  void markTileDataAsInvalid(std::filesystem::path const& TileDataPath);
+
  private:
   static std::mutex mFileSystemMutex;
 
@@ -79,6 +85,10 @@ class TileSourceWebMapService : public TileSource {
   std::string           mLayers;
   TileDataType          mFormat = TileDataType::eColor;
   uint32_t              mResolution;
+
+  // We keep track of the time a tile has had invalid data from the server.
+  // This timestamp is used for a cooldown mechanism
+  std::map<std::filesystem::path, std::chrono::system_clock::time_point> mLastTimeTileFailed;
 };
 } // namespace csp::lodbodies
 

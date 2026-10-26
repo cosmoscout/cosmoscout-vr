@@ -27,6 +27,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/component_wise.hpp>
 #include <glm/gtx/norm.hpp>
+#include <glm/gtx/quaternion.hpp>
 #include <utility>
 
 namespace csp::anchorlabels {
@@ -74,7 +75,7 @@ AnchorLabel::AnchorLabel(std::string const&           name,
         mGuiManager->showNotification("Travelling", "to " + mObject->getCenterName(), "send");
       });
 
-  mGuiItem->callJavascript("setLabelText", name);
+  mGuiItem->callJavaScript("setLabelText", name);
 
   mOffsetConnection = mPluginSettings->mLabelOffset.connect([this](double newOffset) {
     mGuiTransform->SetTranslation(0.0F, static_cast<float>(newOffset), 0.0F);

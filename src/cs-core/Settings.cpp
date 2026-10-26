@@ -8,11 +8,11 @@
 #include "Settings.hpp"
 
 #include "../cs-utils/convert.hpp"
+#include "../cs-utils/filesystem.hpp"
 #include "SolarSystem.hpp"
 #include "logger.hpp"
 
 #include <fstream>
-#include <iostream>
 
 namespace nlohmann {
 
@@ -45,15 +45,15 @@ void from_json(nlohmann::json const&                                            
     cs::scene::CelestialObject object;
 
     // First, we parse the required parameters.
-    std::string                center, frame;
-    std::array<std::string, 2> existence;
+    std::string                         center, frame;
+    std::pair<std::string, std::string> existence;
     cs::core::Settings::deserialize(data, "center", center);
     cs::core::Settings::deserialize(data, "frame", frame);
     cs::core::Settings::deserialize(data, "existence", existence);
 
     object.setCenterName(center);
     object.setFrameName(frame);
-    object.setExistenceAsStrings(existence);
+    object.setExistenceAsStrings({existence.first, existence.second});
 
     // All others are optional.
     std::optional<glm::dvec3> position, radii;
@@ -290,6 +290,32 @@ void to_json(nlohmann::json& j, Settings::EclipseShadowMap const& o) {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+void from_json(nlohmann::json const& j, Settings::BRDF& o) {
+  cs::core::Settings::deserialize(j, "source", o.mSource);
+  cs::core::Settings::deserialize(j, "properties", o.mProperties);
+}
+
+void to_json(nlohmann::json& j, Settings::BRDF const& o) {
+  cs::core::Settings::serialize(j, "source", o.mSource);
+  cs::core::Settings::serialize(j, "properties", o.mProperties);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void from_json(nlohmann::json const& j, Settings::Shading& o) {
+  Settings::deserialize(j, "brdfHdr", o.pBrdfHdr);
+  Settings::deserialize(j, "brdfNonHdr", o.pBrdfNonHdr);
+  Settings::deserialize(j, "avgLinearImgIntensity", o.pAvgLinearImgIntensity);
+}
+
+void to_json(nlohmann::json& j, Settings::Shading const& o) {
+  Settings::serialize(j, "brdfHdr", o.pBrdfHdr);
+  Settings::serialize(j, "brdfNonHdr", o.pBrdfNonHdr);
+  Settings::serialize(j, "avgLinearImgIntensity", o.pAvgLinearImgIntensity);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void from_json(nlohmann::json const& j, Settings::Graphics& o) {
   Settings::deserialize(j, "enableVsync", o.pEnableVsync);
   Settings::deserialize(j, "worldUIScale", o.pWorldUIScale);
@@ -325,6 +351,8 @@ void from_json(nlohmann::json const& j, Settings::Graphics& o) {
   Settings::deserialize(j, "fixedSunDirection", o.pFixedSunDirection);
   Settings::deserialize(j, "eclipseShadowMaps", o.mEclipseShadowMaps);
   Settings::deserialize(j, "eclipseShadowMode", o.pEclipseShadowMode);
+  Settings::deserialize(j, "shading", o.mShading);
+  Settings::deserialize(j, "defaultShading", o.pDefaultShading);
 }
 
 void to_json(nlohmann::json& j, Settings::Graphics const& o) {
@@ -362,6 +390,8 @@ void to_json(nlohmann::json& j, Settings::Graphics const& o) {
   Settings::serialize(j, "fixedSunDirection", o.pFixedSunDirection);
   Settings::serialize(j, "eclipseShadowMaps", o.mEclipseShadowMaps);
   Settings::serialize(j, "eclipseShadowMode", o.pEclipseShadowMode);
+  Settings::serialize(j, "shading", o.mShading);
+  Settings::serialize(j, "defaultShading", o.pDefaultShading);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -493,6 +523,30 @@ std::string Settings::saveToJson() const {
   o << std::setw(2) << settings;
 
   return o.str();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+std::string Settings::BRDF::assembleShaderSnippet(std::string const& functionName) const {
+  std::string snippet = cs::utils::filesystem::loadToString(mSource);
+
+  // Iterate over all key-value pairs of the properties and inject the values.
+  for (auto const& [key, value] : mProperties) {
+    cs::utils::replaceString(snippet, key, std::to_string(value));
+  }
+
+  cs::utils::replaceString(snippet, "$BRDF", functionName);
+  return snippet;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Settings::Shading const& Settings::getShadingForBody(std::string const& body) const {
+  auto const& shadings         = mGraphics.mShading;
+  bool const  hasCustomShading = shadings.has_value() && shadings->find(body) != shadings->end();
+  Settings::Shading const& shading =
+      hasCustomShading ? shadings.value().at(body) : mGraphics.pDefaultShading.get();
+  return shading;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
