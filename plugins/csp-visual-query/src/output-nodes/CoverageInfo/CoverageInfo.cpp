@@ -62,9 +62,9 @@ void CoverageInfo::process() {
 
     std::vector<std::string> intervals;
     for (auto interval : coverageSettings.mTimeIntervals) {
-      std::string intervalString = boost::posix_time::to_iso_extended_string(interval.mStartTime);
+      std::string intervalString = cs::utils::convert::time::toString(interval.mStartTime);
       intervalString.append(" - ");
-      intervalString.append(boost::posix_time::to_iso_extended_string(interval.mEndTime));
+      intervalString.append(cs::utils::convert::time::toString(interval.mEndTime));
       intervals.push_back(intervalString);
     }
 

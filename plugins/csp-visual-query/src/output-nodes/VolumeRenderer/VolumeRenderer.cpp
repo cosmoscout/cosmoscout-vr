@@ -10,8 +10,8 @@
 #include "SinglePassRaycaster.hpp"
 
 #include "../../../../src/cs-utils/filesystem.hpp"
-#include "../../../src/cs-core/Settings.hpp"
-#include "../../../src/cs-core/SolarSystem.hpp"
+#include "../../../../src/cs-core/Settings.hpp"
+#include "../../../../src/cs-core/SolarSystem.hpp"
 #include "../../types/types.hpp"
 
 namespace csp::visualquery {

@@ -36,6 +36,7 @@
   "default-features": [
     "csl-node-editor",
     "csl-web-api",
+    "csl-ogc",
     "test"
   ],
   "features": {
@@ -46,6 +47,10 @@
     "csl-web-api": {
       "description": "Web API plugin",
       "dependencies": ["civetweb"]
+    },
+    "csl-ogc": {
+      "description": "OGC plugin",
+      "dependencies": ["gdal"]
     },
     "test": {
       "description": "Tests",

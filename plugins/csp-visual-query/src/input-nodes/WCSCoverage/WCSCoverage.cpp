@@ -73,7 +73,7 @@ void WCSCoverage::onMessageFromJS(nlohmann::json const& message) {
       // set new server and send available image channels
     } else {
       for (auto const& wcs : mWcs) {
-        if (wcs.getTitle() == message["server"]) {
+        if (wcs.getTitle() == message["server"].get<std::string>()) {
           mSelectedServer = std::make_shared<csl::ogc::WebCoverageService>(wcs);
           break;
         }
@@ -141,7 +141,7 @@ void WCSCoverage::setData(nlohmann::json const& json) {
   if (json.find("selectedURL") != json.end()) {
 
     for (csl::ogc::WebCoverageService const& wcs : mWcs) {
-      if (wcs.getUrl() == json["selectedURL"]) {
+      if (wcs.getUrl() == json["selectedURL"].get<std::string>()) {
         mSelectedServer = std::make_shared<csl::ogc::WebCoverageService>(wcs);
         break;
       }

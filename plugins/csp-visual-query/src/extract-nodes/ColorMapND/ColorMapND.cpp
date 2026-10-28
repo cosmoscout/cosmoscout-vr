@@ -14,56 +14,59 @@
 #include "../../types/CoverageContainer.hpp"
 #include "../../types/types.hpp"
 
+#include <numbers>
+
 namespace csp::visualquery {
 
 // From https://github.com/gka/chroma.js. Licensed under BSD by Gregor Aisch.
 namespace {
 
 float compand(float linear) {
-  float sign = linear < 0 ? -1.0f : 1.0f;
+  float sign = linear < 0 ? -1.0F : 1.0F;
   linear     = std::abs(linear);
   return (
-      (linear <= 0.0031308 ? linear * 12.92 : 1.055 * std::pow(linear, 1.0 / 2.4) - 0.055) * sign);
+      (linear <= 0.0031308F ? linear * 12.92F : 1.055F * std::pow(linear, 1.0F / 2.4F) - 0.055F) *
+      sign);
 }
 
 glm::vec3 xyz2rgb(float x, float y, float z) {
-  const float MtxAdaptMa_m00 = 0.8951;
-  const float MtxAdaptMa_m01 = -0.7502;
-  const float MtxAdaptMa_m02 = 0.0389;
-  const float MtxAdaptMa_m10 = 0.2664;
-  const float MtxAdaptMa_m11 = 1.7135;
-  const float MtxAdaptMa_m12 = -0.0685;
-  const float MtxAdaptMa_m20 = -0.1614;
-  const float MtxAdaptMa_m21 = 0.0367;
-  const float MtxAdaptMa_m22 = 1.0296;
+  const float MtxAdaptMa_m00 = 0.8951F;
+  const float MtxAdaptMa_m01 = -0.7502F;
+  const float MtxAdaptMa_m02 = 0.0389F;
+  const float MtxAdaptMa_m10 = 0.2664F;
+  const float MtxAdaptMa_m11 = 1.7135F;
+  const float MtxAdaptMa_m12 = -0.0685F;
+  const float MtxAdaptMa_m20 = -0.1614F;
+  const float MtxAdaptMa_m21 = 0.0367F;
+  const float MtxAdaptMa_m22 = 1.0296F;
 
-  const float MtxAdaptMaI_m00 = 0.9869929054667123;
-  const float MtxAdaptMaI_m01 = 0.43230526972339456;
-  const float MtxAdaptMaI_m02 = -0.008528664575177328;
-  const float MtxAdaptMaI_m10 = -0.14705425642099013;
-  const float MtxAdaptMaI_m11 = 0.5183602715367776;
-  const float MtxAdaptMaI_m12 = 0.04004282165408487;
-  const float MtxAdaptMaI_m20 = 0.15996265166373125;
-  const float MtxAdaptMaI_m21 = 0.0492912282128556;
-  const float MtxAdaptMaI_m22 = 0.9684866957875502;
+  const float MtxAdaptMaI_m00 = 0.9869929054667123F;
+  const float MtxAdaptMaI_m01 = 0.43230526972339456F;
+  const float MtxAdaptMaI_m02 = -0.008528664575177328F;
+  const float MtxAdaptMaI_m10 = -0.14705425642099013F;
+  const float MtxAdaptMaI_m11 = 0.5183602715367776F;
+  const float MtxAdaptMaI_m12 = 0.04004282165408487F;
+  const float MtxAdaptMaI_m20 = 0.15996265166373125F;
+  const float MtxAdaptMaI_m21 = 0.0492912282128556F;
+  const float MtxAdaptMaI_m22 = 0.9684866957875502F;
 
-  const float MtxXYZ2RGB_m00 = 3.2404541621141045;
-  const float MtxXYZ2RGB_m01 = -0.9692660305051868;
-  const float MtxXYZ2RGB_m02 = 0.055643430959114726;
-  const float MtxXYZ2RGB_m10 = -1.5371385127977166;
-  const float MtxXYZ2RGB_m11 = 1.8760108454466942;
-  const float MtxXYZ2RGB_m12 = -0.2040259135167538;
-  const float MtxXYZ2RGB_m20 = -0.498531409556016;
-  const float MtxXYZ2RGB_m21 = 0.041556017530349834;
-  const float MtxXYZ2RGB_m22 = 1.0572251882231791;
+  const float MtxXYZ2RGB_m00 = 3.2404541621141045F;
+  const float MtxXYZ2RGB_m01 = -0.9692660305051868F;
+  const float MtxXYZ2RGB_m02 = 0.055643430959114726F;
+  const float MtxXYZ2RGB_m10 = -1.5371385127977166F;
+  const float MtxXYZ2RGB_m11 = 1.8760108454466942F;
+  const float MtxXYZ2RGB_m12 = -0.2040259135167538F;
+  const float MtxXYZ2RGB_m20 = -0.498531409556016F;
+  const float MtxXYZ2RGB_m21 = 0.041556017530349834F;
+  const float MtxXYZ2RGB_m22 = 1.0572251882231791F;
 
-  const float RefWhiteRGB_X = 0.95047;
-  const float RefWhiteRGB_Y = 1;
-  const float RefWhiteRGB_Z = 1.08883;
+  const float RefWhiteRGB_X = 0.95047F;
+  const float RefWhiteRGB_Y = 1.F;
+  const float RefWhiteRGB_Z = 1.08883F;
 
-  const float Xn = 0.95047;
-  const float Yn = 1;
-  const float Zn = 1.08883;
+  const float Xn = 0.95047F;
+  const float Yn = 1.F;
+  const float Zn = 1.08883F;
 
   float As = Xn * MtxAdaptMa_m00 + Yn * MtxAdaptMa_m10 + Zn * MtxAdaptMa_m20;
   float Bs = Xn * MtxAdaptMa_m01 + Yn * MtxAdaptMa_m11 + Zn * MtxAdaptMa_m21;
@@ -93,18 +96,18 @@ glm::vec3 xyz2rgb(float x, float y, float z) {
 
 glm::vec3 OKLab_to_XYZ(glm::vec3 const& OKLab) {
   // Given OKLab, convert to XYZ relative to D65
-  glm::mat3 LMStoXYZ = {{1.2268798758459243, -0.5578149944602171, 0.2813910456659647},
-      {-0.0405757452148008, 1.112286803280317, -0.0717110580655164},
-      {-0.0763729366746601, -0.4214933324022432, 1.5869240198367816}};
+  glm::mat3 LMStoXYZ = {{1.2268798758459243F, -0.5578149944602171F, 0.2813910456659647F},
+      {-0.0405757452148008F, 1.112286803280317F, -0.0717110580655164F},
+      {-0.0763729366746601F, -0.4214933324022432F, 1.5869240198367816F}};
   LMStoXYZ           = glm::transpose(LMStoXYZ);
 
-  glm::mat3 OKLabtoLMS = {{1.0, 0.3963377773761749, 0.2158037573099136},
-      {1.0, -0.1055613458156586, -0.0638541728258133},
-      {1.0, -0.0894841775298119, -1.2914855480194092}};
+  glm::mat3 OKLabtoLMS = {{1.0F, 0.3963377773761749F, 0.2158037573099136F},
+      {1.0, -0.1055613458156586F, -0.0638541728258133F},
+      {1.0, -0.0894841775298119F, -1.2914855480194092F}};
   OKLabtoLMS           = glm::transpose(OKLabtoLMS);
 
   glm::vec3 LMSnl = OKLabtoLMS * OKLab;
-  return LMStoXYZ * glm::pow(LMSnl, glm::vec3(3.f));
+  return LMStoXYZ * glm::pow(LMSnl, glm::vec3(3.F));
 }
 
 glm::vec3 oklab2rgb(float L, float a, float b) {
@@ -150,8 +153,7 @@ std::string const& ColorMapND::getName() const {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-void ColorMapND::init() {
-}
+void ColorMapND::init() {}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -164,7 +166,7 @@ void ColorMapND::onMessageFromJS(nlohmann::json const& message) {
     int index                = message.at("dimension").get<int>();
     mDimensionWeights[index] = message.at("weight").get<double>();
   } else if (operation == "setHue") {
-    mHue = message.at("hue").get<double>();
+    mHue = static_cast<float>(message.at("hue").get<double>());
   }
 
   process();
@@ -282,7 +284,7 @@ void ColorMapND::process() {
     mDimensionAngles.resize(texture.mBands);
 
     for (uint32_t i = 0; i < texture.mBands; i++) {
-      mDimensionAngles[i] = (i / static_cast<float>(texture.mBands)) * 2.0 * glm::pi<float>();
+      mDimensionAngles[i] = (i / static_cast<float>(texture.mBands)) * 2.0 * std::numbers::pi_v<float>;
     }
   }
 
@@ -309,7 +311,7 @@ void ColorMapND::process() {
     glm::vec2 position(0.0, 0.0);
     float     sum = 0.0;
     for (uint32_t i = 0; i < texture.mBands; i++) {
-      float weight = mDimensionWeights[i] * mDimensionWeights[i] * values[i] * values[i];
+      float weight = static_cast<float>(mDimensionWeights[i] * mDimensionWeights[i] * values[i] * values[i]);
       sum += weight;
       position += weight * dimensionDirections[i];
     }
@@ -318,10 +320,10 @@ void ColorMapND::process() {
       position /= sum;
     }
 
-    float     L         = 0.7;
-    float     maxChroma = 0.3;
+    float     L         = 0.7F;
+    float     maxChroma = 0.3F;
     float     c         = maxChroma * glm::length(position);
-    float     h         = glm::degrees(std::atan2(position.y, position.x)) + 360.0f + mHue;
+    float     h         = glm::degrees(std::atan2(position.y, position.x)) + 360.0F + mHue;
     glm::vec3 rgb       = oklch2rgb(L, c, h);
 
     size_t index       = y * texture.mWidth + x;

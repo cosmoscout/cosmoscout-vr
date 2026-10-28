@@ -9,15 +9,9 @@
 #include "../logger.hpp"
 #include "WebCoverageException.hpp"
 
-#include "../../../../src/cs-utils/filesystem.hpp"
 #include "../common/utils.hpp"
 
 #include <regex>
-
-#include <boost/filesystem.hpp>
-
-#include <curlpp/Easy.hpp>
-#include <curlpp/Options.hpp>
 
 namespace csl::ogc {
 

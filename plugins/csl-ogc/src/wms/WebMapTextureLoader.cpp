@@ -11,9 +11,9 @@
 
 #include "../logger.hpp"
 
-#include "../../../src/cs-utils/convert.hpp"
-#include "../../../src/cs-utils/filesystem.hpp"
-#include "../../../src/cs-utils/utils.hpp"
+#include "../../../../src/cs-utils/convert.hpp"
+#include "../../../../src/cs-utils/filesystem.hpp"
+#include "../../../../src/cs-utils/utils.hpp"
 
 #include <curlcpp/curl_easy.h>
 #include <curlcpp/curl_easy_info.h>

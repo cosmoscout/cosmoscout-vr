@@ -9,7 +9,7 @@
 
 #include "../logger.hpp"
 
-#include "../../../src/cs-utils/utils.hpp"
+#include "../../../../src/cs-utils/utils.hpp"
 
 #include "../../../../src/cs-core/Settings.hpp"
 
@@ -78,12 +78,7 @@ void to_json(nlohmann::json& j, const Bounds3D& o) {
   cs::core::Settings::serialize(j, "maxHeight", o.mMaxHeight);
 }
 
-namespace csp::wmsoverlays {
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
-
 namespace utils {
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 std::string timeToString(std::string const& format, std::chrono::utc_clock::time_point time) {
@@ -244,6 +239,13 @@ bool timeInIntervals(std::chrono::utc_clock::time_point& time,
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+std::chrono::utc_clock::time_point addDurationToTime(std::chrono::utc_clock::time_point time,
+    std::chrono::utc_clock::duration duration, int multiplier) {
+  return time + duration * multiplier;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
 VistaXML::TiXmlNode* getElement(
     VistaXML::TiXmlNode* baseElement, std::vector<std::string> const& childPath) {
   VistaXML::TiXmlHandle elementHandle(baseElement);
@@ -273,8 +275,7 @@ std::optional<std::optional<int>> getSizeAttribute(
 template <>
 std::optional<std::string> getAttribute<std::string>(
     VistaXML::TiXmlElement const* element, std::string const& attributeName) {
-  const std::string* result = element->Attribute(attributeName);
-  if (result != nullptr) {
+  if (const std::string* result = element->Attribute(attributeName); result != nullptr) {
     return *result;
   }
   return {};
@@ -285,8 +286,8 @@ std::optional<std::string> getAttribute<std::string>(
 template <>
 std::optional<bool> getAttribute<bool>(
     VistaXML::TiXmlElement const* element, std::string const& attributeName) {
-  std::optional<int> value = getAttribute<int>(element, attributeName);
-  if (value.has_value()) {
+  if (std::optional<int> value = ogc::utils::getAttribute<int>(element, attributeName);
+      value.has_value()) {
     return value.value() == 1;
   }
   std::optional<std::string> valueStr = getAttribute<std::string>(element, attributeName);

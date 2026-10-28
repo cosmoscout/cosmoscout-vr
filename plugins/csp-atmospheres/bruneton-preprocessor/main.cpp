@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
   preprocessor.run(params.mMultiScatteringOrder.get() + 1);
 
   // Create the output directory if it does not exist.
-  cs::utils::filesystem::createDirectoryRecursively(boost::filesystem::system_complete(cOutput));
+  cs::utils::filesystem::createDirectoryRecursively(std::filesystem::absolute(cOutput));
 
   // Save the precomputed textures.
   preprocessor.save(cOutput);

@@ -16,6 +16,8 @@
 #include "../cs-core/SolarSystem.hpp"
 #include "../cs-core/TimeControl.hpp"
 #include "../cs-graphics/MouseRay.hpp"
+#include "../cs-gui/GuiItem.hpp"
+#include "../cs-gui/WebView.hpp"
 #include "../cs-scene/CelestialSurface.hpp"
 #include "../cs-utils/Downloader.hpp"
 #include "../cs-utils/FrameStats.hpp"
@@ -1783,7 +1785,7 @@ void Application::registerGuiCallbacks() {
         std::ifstream     i("../share/resources/transferfunctions/" + name);
         jsonTransferFunction << i.rdbuf();
 
-        mGuiManager->getGui()->callJavascript(
+        mGuiManager->getGui()->callJavaScript(
             "CosmoScout.transferFunctionEditor.loadTransferFunction", jsonTransferFunction.str(),
             editorId);
       }));
@@ -1795,7 +1797,7 @@ void Application::registerGuiCallbacks() {
         std::ofstream o("../share/resources/transferfunctions/" + name);
         o << jsonTransferFunction;
 
-        mGuiManager->getGui()->callJavascript(
+        mGuiManager->getGui()->callJavaScript(
             "CosmoScout.transferFunctionEditor.addAvailableTransferFunction", name);
       }));
 
@@ -1809,7 +1811,7 @@ void Application::registerGuiCallbacks() {
           filename.erase(0, 37);
           j.push_back(filename);
 
-          mGuiManager->getGui()->callJavascript(
+          mGuiManager->getGui()->callJavaScript(
               "CosmoScout.transferFunctionEditor.setAvailableTransferFunctions", j.dump());
         }
       }));

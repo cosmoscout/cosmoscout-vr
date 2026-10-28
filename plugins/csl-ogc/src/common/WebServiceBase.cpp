@@ -12,9 +12,8 @@
 #include "../logger.hpp"
 #include "../wms/WebMapException.hpp"
 
-#include <boost/filesystem.hpp>
-#include <curlpp/Easy.hpp>
-#include <curlpp/Options.hpp>
+#include <curlcpp/curl_easy.h>
+#include <filesystem>
 #include <utility>
 
 namespace csl::ogc {
@@ -112,12 +111,12 @@ VistaXML::TiXmlElement* WebServiceBase::getCapabilities() {
 
     if (saveToCache && docString.has_value()) {
       // Save capabilities to cache
-      boost::filesystem::path cacheFile(mCacheFileName);
-      boost::filesystem::path cacheDir(mCacheDir);
-      boost::filesystem::path cacheFilePath(cacheDir / cacheFile);
+      std::filesystem::path cacheFile(mCacheFileName);
+      std::filesystem::path cacheDir(mCacheDir);
+      std::filesystem::path cacheFilePath(cacheDir / cacheFile);
 
-      auto cacheDirAbs(boost::filesystem::absolute(cacheDir));
-      if (!(boost::filesystem::exists(cacheDirAbs))) {
+      auto cacheDirAbs(std::filesystem::absolute(cacheDir));
+      if (!(std::filesystem::exists(cacheDirAbs))) {
         try {
           cs::utils::filesystem::createDirectoryRecursively(cacheDirAbs);
         } catch (std::exception& e) {
@@ -135,12 +134,12 @@ VistaXML::TiXmlElement* WebServiceBase::getCapabilities() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 std::optional<VistaXML::TiXmlDocument> WebServiceBase::getCapabilitiesFromCache() {
-  boost::filesystem::path cacheFile(mCacheFileName);
-  boost::filesystem::path cacheDir(mCacheDir);
-  boost::filesystem::path cacheFilePath(cacheDir / cacheFile);
+  std::filesystem::path cacheFile(mCacheFileName);
+  std::filesystem::path cacheDir(mCacheDir);
+  std::filesystem::path cacheFilePath(cacheDir / cacheFile);
 
   // Check if file with the correct name is in the cache
-  if (boost::filesystem::exists(cacheFilePath) && boost::filesystem::file_size(cacheFilePath) > 0) {
+  if (std::filesystem::exists(cacheFilePath) && std::filesystem::file_size(cacheFilePath) > 0) {
     std::string capabilitiesString = cs::utils::filesystem::loadToString(cacheFilePath.string());
 
     VistaXML::TiXmlDocument cacheDoc;
@@ -167,12 +166,12 @@ std::optional<VistaXML::TiXmlDocument> WebServiceBase::getCapabilitiesFromCache(
 std::tuple<VistaXML::TiXmlDocument, std::string> WebServiceBase::requestCapabilities() {
   std::stringstream url = getGetCapabilitiesUrl();
 
-  std::stringstream xmlStream;
-  curlpp::Easy      request;
-  request.setOpt(curlpp::options::Url(url.str()));
-  request.setOpt(curlpp::options::WriteStream(&xmlStream));
-  request.setOpt(curlpp::options::NoSignal(true));
-  request.setOpt(curlpp::options::SslVerifyPeer(false));
+  std::stringstream                 xmlStream;
+  curl::curl_ios<std::stringstream> stream(xmlStream);
+  curl::curl_easy                   request(stream);
+  request.add<CURLOPT_URL>(url.str().c_str());
+  request.add<CURLOPT_NOSIGNAL>(true);
+  request.add<CURLOPT_SSL_VERIFYPEER>(false);
 
   try {
     request.perform();
@@ -212,12 +211,12 @@ WebServiceBase::checkUpdateSequence(VistaXML::TiXmlDocument cacheDoc) {
     std::stringstream url = getGetCapabilitiesUrl();
     url << "&UPDATESEQUENCE=" << updateSequence;
 
-    std::stringstream resStream;
-    curlpp::Easy      request;
-    request.setOpt(curlpp::options::Url(url.str()));
-    request.setOpt(curlpp::options::WriteStream(&resStream));
-    request.setOpt(curlpp::options::NoSignal(true));
-    request.setOpt(curlpp::options::SslVerifyPeer(false));
+    std::stringstream                 resStream;
+    curl::curl_ios<std::stringstream> stream(resStream);
+    curl::curl_easy                   request(stream);
+    request.add<CURLOPT_URL>(url.str().c_str());
+    request.add<CURLOPT_NOSIGNAL>(true);
+    request.add<CURLOPT_SSL_VERIFYPEER>(false);
 
     try {
       request.perform();

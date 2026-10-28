@@ -61,12 +61,6 @@ target_include_directories(csl-ogc PUBLIC
 
 install(TARGETS csl-ogc DESTINATION "lib")
 
-# Only install GDAL binaries on Windows. On Linux we assume a globally installed gdal.
-if (MSVC)
-  install(DIRECTORY "${GDAL_ROOT_DIR}/bin" DESTINATION "${CMAKE_INSTALL_PREFIX}")
-  install(DIRECTORY "${GDAL_ROOT_DIR}/lib" DESTINATION "${CMAKE_INSTALL_PREFIX}")
-endif()
-
 # export header ------------------------------------------------------------------------------------
 
 generate_export_header(csl-ogc

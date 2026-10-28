@@ -9,15 +9,8 @@
 #include "../logger.hpp"
 #include "WebMapException.hpp"
 
-#include "../../../src/cs-utils/filesystem.hpp"
-#include "../../../src/cs-utils/utils.hpp"
-
-#include <regex>
-
-#include <boost/filesystem.hpp>
-
-#include <curlpp/Easy.hpp>
-#include <curlpp/Options.hpp>
+#include "../../../../src/cs-utils/filesystem.hpp"
+#include "../../../../src/cs-utils/utils.hpp"
 
 namespace csl::ogc {
 

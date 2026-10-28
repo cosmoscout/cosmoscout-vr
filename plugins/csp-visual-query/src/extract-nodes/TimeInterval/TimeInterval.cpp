@@ -73,12 +73,12 @@ void TimeInterval::process() {
 
   // check if node time is synchronous with simulation time
   if (mSyncSimTime) {
-    boost::posix_time::ptime simTime =
-        cs::utils::convert::time::toPosix(mTimeControl->pSimulationTime.get());
+    std::chrono::utc_clock::time_point simTime =
+        cs::utils::convert::time::toUTC(mTimeControl->pSimulationTime.get());
 
     // if no interval selected: write the current simulation time to the output
     if (mSelectedIntervalIndex == -1) {
-      mValue = boost::posix_time::to_iso_extended_string(simTime);
+      mValue = cs::utils::convert::time::toString(simTime);
 
       // send new time to js
       nlohmann::json newSelectedTime;
@@ -90,10 +90,10 @@ void TimeInterval::process() {
     }
 
     // if interval selected: find correct time step for the current simulations time
-    boost::posix_time::ptime currentNodeTime =
+    std::chrono::utc_clock::time_point currentNodeTime =
         csl::ogc::utils::addDurationToTime(mIntervals[mSelectedIntervalIndex].mStartTime,
             mIntervals[mSelectedIntervalIndex].mSampleDuration, mTimeOperationCounter);
-    boost::posix_time::ptime nextNodeTime =
+    std::chrono::utc_clock::time_point nextNodeTime =
         csl::ogc::utils::addDurationToTime(mIntervals[mSelectedIntervalIndex].mStartTime,
             mIntervals[mSelectedIntervalIndex].mSampleDuration,
             (mTimeOperationCounter < mMaxTimeOperationCounter ? mTimeOperationCounter + 1
@@ -117,7 +117,7 @@ void TimeInterval::process() {
 
           // if the simulation time is smaller than the next step then the new current step is the
           // previous one
-          boost::posix_time::ptime nextTime =
+          std::chrono::utc_clock::time_point nextTime =
               csl::ogc::utils::addDurationToTime(mIntervals[mSelectedIntervalIndex].mStartTime,
                   mIntervals[mSelectedIntervalIndex].mSampleDuration, mTimeOperationCounter);
           if (simTime < nextTime) {
@@ -136,7 +136,7 @@ void TimeInterval::process() {
 
           // if the simulation time is greater than the previous step then the new current step is
           // the previous one
-          boost::posix_time::ptime prevTime =
+          std::chrono::utc_clock::time_point prevTime =
               csl::ogc::utils::addDurationToTime(mIntervals[mSelectedIntervalIndex].mStartTime,
                   mIntervals[mSelectedIntervalIndex].mSampleDuration, mTimeOperationCounter);
           if (simTime > prevTime) {
@@ -145,10 +145,10 @@ void TimeInterval::process() {
         }
       }
       // set new output value
-      boost::posix_time::ptime newTime =
+      std::chrono::utc_clock::time_point newTime =
           csl::ogc::utils::addDurationToTime(mIntervals[mSelectedIntervalIndex].mStartTime,
               mIntervals[mSelectedIntervalIndex].mSampleDuration, mTimeOperationCounter);
-      mValue = boost::posix_time::to_iso_extended_string(newTime);
+      mValue = cs::utils::convert::time::toString(newTime);
 
       // send new time step to js
       nlohmann::json newSelectedTime;
@@ -178,8 +178,7 @@ void TimeInterval::onMessageFromJS(nlohmann::json const& message) {
       // interval selected
     } else {
       // start time of interval gets automatically selected as new selected time point
-      mValue =
-          boost::posix_time::to_iso_extended_string(mIntervals[mSelectedIntervalIndex].mStartTime);
+      mValue = cs::utils::convert::time::toString(mIntervals[mSelectedIntervalIndex].mStartTime);
       if (mSyncSimTime) {
         mTimeControl->setTime(
             cs::utils::convert::time::toSpice(mIntervals[mSelectedIntervalIndex].mStartTime));
@@ -203,8 +202,8 @@ void TimeInterval::onMessageFromJS(nlohmann::json const& message) {
   // time step change:
   if (message.find("timeOperation") != message.end()) {
 
-    boost::posix_time::ptime newTime;
-    bool                     validOperation = true;
+    std::chrono::utc_clock::time_point newTime;
+    bool                               validOperation = true;
 
     if (message["timeOperation"] == "first") {
       mTimeOperationCounter = 0;
@@ -237,7 +236,7 @@ void TimeInterval::onMessageFromJS(nlohmann::json const& message) {
     }
 
     if (validOperation) {
-      mValue = boost::posix_time::to_iso_extended_string(newTime);
+      mValue = cs::utils::convert::time::toString(newTime);
       if (mSyncSimTime) {
         mTimeControl->setTime(cs::utils::convert::time::toSpice(newTime));
       }
@@ -309,21 +308,39 @@ nlohmann::json TimeInterval::createIntervalsMessage() const {
 
     for (auto interval : mIntervals) {
       nlohmann::json intervalJson;
-      intervalJson["start"] = boost::posix_time::to_iso_extended_string(interval.mStartTime);
-      intervalJson["end"]   = boost::posix_time::to_iso_extended_string(interval.mEndTime);
+      intervalJson["start"] = cs::utils::convert::time::toString(interval.mStartTime);
+      intervalJson["end"]   = cs::utils::convert::time::toString(interval.mEndTime);
 
       auto duration = interval.mSampleDuration;
-      if (duration.mYears) {
-        intervalJson["step"]["size"] = duration.mYears;
-        intervalJson["step"]["unit"] = duration.mYears > 1 ? "years" : "year";
+      if (duration >= std::chrono::years(1)) {
+        intervalJson["step"]["size"] =
+            std::chrono::duration_cast<std::chrono::years>(duration).count();
+        intervalJson["step"]["unit"] = duration > std::chrono::years(1) ? "years" : "year";
 
-      } else if (duration.mMonths) {
-        intervalJson["step"]["size"] = duration.mMonths;
-        intervalJson["step"]["unit"] = duration.mMonths > 1 ? "months" : "month";
+      } else if (duration >= std::chrono::months(1)) {
+        intervalJson["step"]["size"] =
+            std::chrono::duration_cast<std::chrono::months>(duration).count();
+        intervalJson["step"]["unit"] = duration > std::chrono::months(1) ? "months" : "month";
+
+      } else if (duration >= std::chrono::days(1)) {
+        intervalJson["step"]["size"] =
+            std::chrono::duration_cast<std::chrono::days>(duration).count();
+        intervalJson["step"]["unit"] = duration > std::chrono::days(1) ? "days" : "day";
+
+      } else if (duration >= std::chrono::hours(1)) {
+        intervalJson["step"]["size"] =
+            std::chrono::duration_cast<std::chrono::hours>(duration).count();
+        intervalJson["step"]["unit"] = duration > std::chrono::hours(1) ? "hours" : "hour";
+
+      } else if (duration >= std::chrono::minutes(1)) {
+        intervalJson["step"]["size"] =
+            std::chrono::duration_cast<std::chrono::minutes>(duration).count();
+        intervalJson["step"]["unit"] = duration > std::chrono::minutes(1) ? "minutes" : "minute";
 
       } else {
-        intervalJson["step"]["size"] = duration.mTimeDuration.total_seconds();
-        intervalJson["step"]["unit"] = "sec";
+        intervalJson["step"]["size"] =
+            std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+        intervalJson["step"]["unit"] = duration > std::chrono::seconds(1) ? "seconds" : "second";
       }
 
       message["intervals"].insert(message["intervals"].end(), intervalJson);

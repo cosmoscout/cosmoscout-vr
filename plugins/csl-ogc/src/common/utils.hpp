@@ -10,7 +10,7 @@
 
 #include "csl_ogc_export.hpp"
 
-#include "../../../src/cs-utils/convert.hpp"
+#include "../../../../src/cs-utils/convert.hpp"
 
 #include <VistaTools/tinyXML/tinyxml.h>
 
@@ -58,8 +58,7 @@ struct CSL_OGC_EXPORT Bounds3D : public Bounds2D {
       double maxHeight)
       : Bounds2D(minLon, maxLon, minLat, maxLat)
       , mMinHeight(minHeight)
-      , mMaxHeight(maxHeight) {
-  }
+      , mMaxHeight(maxHeight) {}
 
   bool operator!=(const Bounds3D& rhs) const {
     return mMinLon != rhs.mMinLon || mMaxLon != rhs.mMaxLon || mMinLat != rhs.mMinLat ||
@@ -77,21 +76,6 @@ void CSL_OGC_EXPORT to_json(nlohmann::json& j, Bounds2D const& o);
 
 void CSL_OGC_EXPORT from_json(nlohmann::json const& j, Bounds3D& o);
 void CSL_OGC_EXPORT to_json(nlohmann::json& j, Bounds3D const& o);
-
-/// Struct for the duration of the WMS time step.
-/// Ideally only one of the members should be non-zero.
-struct CSL_OGC_EXPORT Duration {
-  int                              mYears        = 0;
-  int                              mMonths       = 0;
-  boost::posix_time::time_duration mTimeDuration = boost::posix_time::seconds(0);
-
-  /// Checks whether the object represents a non-zero duration.
-  bool isDuration() const;
-
-  inline bool operator==(const Duration& rhs) const {
-    return mYears == rhs.mYears && mMonths == rhs.mMonths && mTimeDuration == rhs.mTimeDuration;
-  }
-};
 
 /// Struct of timeintervals of the data set.
 struct CSL_OGC_EXPORT TimeInterval {
@@ -126,14 +110,16 @@ struct CSL_OGC_EXPORT TimeInterval {
 namespace utils {
 
 /// Create formatted date, time string from time value.
-std::string CSL_OGC_EXPORT timeToString(std::string const& format, std::chrono::utc_clock::time_point time);
+std::string CSL_OGC_EXPORT timeToString(
+    std::string const& format, std::chrono::utc_clock::time_point time);
 
 /// Match years, months, days, etc. in regex input string and calculate duration.
 void CSL_OGC_EXPORT matchDuration(
-    std::string const& input, std::regex const& re, Duration& duration);
+    std::string const& input, std::regex const& re, std::chrono::utc_clock::duration& duration);
 
 /// Determine interval duration from string regex.
-void CSL_OGC_EXPORT timeDuration(std::string const& isoString, Duration& duration);
+void CSL_OGC_EXPORT timeDuration(
+    std::string const& isoString, std::chrono::utc_clock::duration& duration);
 
 /// Convert date from string to time.
 void CSL_OGC_EXPORT convertIsoDate(std::string& date, std::chrono::utc_clock::time_point& time);
@@ -149,10 +135,10 @@ bool CSL_OGC_EXPORT timeInIntervals(std::chrono::utc_clock::time_point& time,
     std::vector<TimeInterval> const& timeIntervals, TimeInterval& foundInterval);
 
 /// Adds the interval duration to the given time.
-/// The duration can be either in years, months or in time_duration.
 /// Adds the interval multiple times, if it is specified (e.g. for pre-fetch).
 std::chrono::utc_clock::time_point CSL_OGC_EXPORT addDurationToTime(
-    std::chrono::utc_clock::time_point time, std::chrono::utc_clock::duration, int multiplier = 1);
+    std::chrono::utc_clock::time_point time, std::chrono::utc_clock::duration duration,
+    int multiplier = 1);
 
 /// Tries to get a nested element.
 /// Starts at baseElement and then descends into the children given as childPath.

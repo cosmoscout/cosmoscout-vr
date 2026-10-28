@@ -9,8 +9,8 @@
 
 #include "../../../../src/cs-utils/filesystem.hpp"
 #include "../../../../src/cs-utils/utils.hpp"
-#include "../../../src/cs-core/Settings.hpp"
-#include "../../../src/cs-core/SolarSystem.hpp"
+#include "../../../../src/cs-core/Settings.hpp"
+#include "../../../../src/cs-core/SolarSystem.hpp"
 
 #include <VistaKernel/GraphicsManager/VistaGraphicsManager.h>
 #include <VistaKernel/GraphicsManager/VistaOpenGLDraw.h>

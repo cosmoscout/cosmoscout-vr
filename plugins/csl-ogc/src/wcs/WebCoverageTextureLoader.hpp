@@ -16,9 +16,7 @@
 
 #include "../../../../src/cs-utils/ThreadPool.hpp"
 
-#include <boost/filesystem.hpp>
-
-#include <array>
+#include <filesystem>
 #include <map>
 
 namespace csl::ogc {
@@ -65,10 +63,10 @@ class CSL_OGC_EXPORT WebCoverageTextureLoader {
       WebCoverageService const& wcs, WebCoverage const& coverage, Request const& request);
 
   /// Saves a binary stream of a texture file to the given path.
-  void saveTextureToFile(boost::filesystem::path const& file, std::stringstream const& data);
+  void saveTextureToFile(std::filesystem::path const& file, std::stringstream const& data);
 
   /// Constructs a path for loading/saving the texture requested with the given parameters.
-  boost::filesystem::path getCachePath(WebCoverageService const& wcs, WebCoverage const& coverage,
+  std::filesystem::path getCachePath(WebCoverageService const& wcs, WebCoverage const& coverage,
       Request const& request, std::string const& coverageCache);
 
   /// Constructs a request URL for the given parameters.

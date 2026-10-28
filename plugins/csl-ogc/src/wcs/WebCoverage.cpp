@@ -9,8 +9,7 @@
 #include "../logger.hpp"
 #include "WebCoverageException.hpp"
 
-#include <curlpp/Easy.hpp>
-#include <curlpp/Options.hpp>
+#include <curlcpp/curl_easy.h>
 
 namespace csl::ogc {
 
@@ -123,12 +122,13 @@ void WebCoverage::loadCoverageDetails() {
   urlStream << "&REQUEST=DescribeCoverage";
   urlStream << "&COVERAGEID=" << mId;
 
-  std::stringstream xmlStream;
-  curlpp::Easy      request;
-  request.setOpt(curlpp::options::Url(urlStream.str()));
-  request.setOpt(curlpp::options::WriteStream(&xmlStream));
-  request.setOpt(curlpp::options::NoSignal(true));
-  request.setOpt(curlpp::options::SslVerifyPeer(false));
+
+  std::stringstream                 xmlStream;
+  curl::curl_ios<std::stringstream> stream(xmlStream);
+  curl::curl_easy                   request(stream);
+  request.add<CURLOPT_URL>(urlStream.str().c_str());
+  request.add<CURLOPT_NOSIGNAL>(true);
+  request.add<CURLOPT_SSL_VERIFYPEER>(false);
 
   logger().debug("Requesting WCS describe coverage via '{}'", urlStream.str());
 

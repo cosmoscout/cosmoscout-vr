@@ -17,6 +17,7 @@
 #include <VistaKernel/DisplayManager/VistaDisplayManager.h>
 #include <VistaKernel/VistaSystem.h>
 
+#include <regex>
 #include <utility>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -99,7 +100,7 @@ void Plugin::init() {
 
         auto overlay = mWCSOverlays.find(body->getCenterName());
 
-        mGuiManager->getGui()->callJavascript(
+        mGuiManager->getGui()->callJavaScript(
             "CosmoScout.sidebar.setTabEnabled", "WCS Overlays", true);
 
         if (overlay == mWCSOverlays.end()) {
@@ -108,9 +109,9 @@ void Plugin::init() {
         }
         mActiveOverlay = overlay->second;
 
-        mGuiManager->getGui()->callJavascript(
+        mGuiManager->getGui()->callJavaScript(
             "CosmoScout.gui.clearDropdown", "wcsOverlays.setServer");
-        mGuiManager->getGui()->callJavascript(
+        mGuiManager->getGui()->callJavaScript(
             "CosmoScout.gui.addDropdownValue", "wcsOverlays.setServer", "None", "None", false);
 
         auto const& settings   = getBodySettings(overlay->second);
@@ -118,7 +119,7 @@ void Plugin::init() {
         for (auto const& server : mWcs[body->getCenterName()]) {
           bool active = server.getTitle() == settings.mActiveServer.get();
 
-          mGuiManager->getGui()->callJavascript("CosmoScout.gui.addDropdownValue",
+          mGuiManager->getGui()->callJavaScript("CosmoScout.gui.addDropdownValue",
               "wcsOverlays.setServer", server.getTitle(), server.getTitle(), false);
           if (active) {
             noneActive = false;
@@ -160,7 +161,7 @@ void Plugin::deInit() {
   mGuiManager->removePluginTab("WCS Overlays");
   mGuiManager->removeSettingsSection("WCS Overlays");
 
-  mGuiManager->getGui()->callJavascript(
+  mGuiManager->getGui()->callJavaScript(
       "CosmoScout.gui.unregisterCss", "css/csp-simple-wcs-bodies.css");
 
   mGuiManager->getGui()->unregisterCallback("wcsOverlays.setEnableAutomaticBoundsUpdate");
@@ -318,7 +319,7 @@ void Plugin::initOverlay(std::string const& bodyName, Settings::Body& settings) 
   overlay->pBounds.connectAndTouch([this, &settings, center = bodyName](csl::ogc::Bounds2D bounds) {
     settings.mActiveBounds = bounds;
     if (isActiveOverlay(center)) {
-      mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setCurrentBounds",
+      mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setCurrentBounds",
           bounds.mMinLon, bounds.mMaxLon, bounds.mMinLat, bounds.mMaxLat);
 
       if (!mActiveCoverages[mActiveOverlay->getCenter()]) {
@@ -355,9 +356,9 @@ void Plugin::setWCSServer(
   mActiveServers[wcsOverlay->getCenter()].emplace(*server);
 
   if (isActiveOverlay(wcsOverlay)) {
-    mGuiManager->getGui()->callJavascript(
+    mGuiManager->getGui()->callJavaScript(
         "CosmoScout.gui.setDropdownValue", "wcsOverlays.setServer", server->getTitle(), false);
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.resetLayerSelect");
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.resetLayerSelect");
   }
 
   bool noneActive = true;
@@ -368,7 +369,7 @@ void Plugin::setWCSServer(
     }
   }
   if (isActiveOverlay(wcsOverlay)) {
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.refreshLayerSelect");
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.refreshLayerSelect");
   }
   if (noneActive) {
     resetWCSCoverage(wcsOverlay);
@@ -379,9 +380,9 @@ void Plugin::setWCSServer(
 
 void Plugin::resetWCSServer(std::shared_ptr<TextureOverlayRenderer> const& wcsOverlay) {
   if (isActiveOverlay(wcsOverlay)) {
-    mGuiManager->getGui()->callJavascript(
+    mGuiManager->getGui()->callJavaScript(
         "CosmoScout.gui.setDropdownValue", "wcsOverlays.setServer", "None", false);
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.resetLayerSelect");
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.resetLayerSelect");
   }
 
   auto& settings = getBodySettings(wcsOverlay);
@@ -416,22 +417,22 @@ void Plugin::setWCSCoverage(
       mActiveCoverages[wcsOverlay->getCenter()].value());
 
   if (isActiveOverlay(wcsOverlay)) {
-    mGuiManager->getGui()->callJavascript(
+    mGuiManager->getGui()->callJavaScript(
         "CosmoScout.gui.setDropdownValue", "wcsOverlays.setCoverage", coverage->getId(), false);
 
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setInfo", coverage->getTitle(),
-        boost::replace_all_copy(
-            coverage->getAbstract().value_or("<em>No description given</em>"), "\r", "</br>"),
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setInfo", coverage->getTitle(),
+        std::regex_replace(coverage->getAbstract().value_or("<em>No description given</em>"),
+            std::regex("\r"), "</br>"),
         coverage->getSettings().mAttribution.value_or("None"),
         coverage->getKeywords().value_or("-"));
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.enableInfoButton", true);
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.enableInfoButton", true);
 
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.enableTimeNavigation",
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.enableTimeNavigation",
         !coverage->getSettings().mTimeIntervals.empty());
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setDefaultBounds",
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setDefaultBounds",
         coverage->getSettings().mBounds.mMinLon, coverage->getSettings().mBounds.mMaxLon,
         coverage->getSettings().mBounds.mMinLat, coverage->getSettings().mBounds.mMaxLat);
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setCurrentBounds",
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setCurrentBounds",
         wcsOverlay->pBounds.get().mMinLon, wcsOverlay->pBounds.get().mMaxLon,
         wcsOverlay->pBounds.get().mMinLat, wcsOverlay->pBounds.get().mMaxLat);
 
@@ -442,9 +443,9 @@ void Plugin::setWCSCoverage(
       auto end =
           csl::ogc::utils::timeToString(intervals.begin()->mFormat, intervals.begin()->mEndTime);
 
-      mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setTimeInfo", start, end);
+      mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setTimeInfo", start, end);
     } else {
-      mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setTimeInfo", "", "");
+      mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setTimeInfo", "", "");
     }
   }
 }
@@ -453,15 +454,15 @@ void Plugin::setWCSCoverage(
 
 void Plugin::resetWCSCoverage(std::shared_ptr<TextureOverlayRenderer> const& wcsOverlay) {
   if (isActiveOverlay(wcsOverlay)) {
-    mGuiManager->getGui()->callJavascript(
+    mGuiManager->getGui()->callJavaScript(
         "CosmoScout.gui.setDropdownValue", "wcsOverlays.setCoverage", "None", false);
 
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.enableInfoButton", false);
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.clearDefaultBounds");
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.clearCurrentBounds");
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.enableTimeNavigation", false);
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.enableInfoButton", false);
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.clearDefaultBounds");
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.clearCurrentBounds");
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.enableTimeNavigation", false);
 
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.resetTransferFunction");
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.resetTransferFunction");
   }
 
   auto& settings = getBodySettings(wcsOverlay);
@@ -489,7 +490,7 @@ bool Plugin::addCoverageToSelect(std::shared_ptr<TextureOverlayRenderer> const& 
   bool active = coverage.getId() == activeLayer;
 
   if (isActiveOverlay(wcsOverlay)) {
-    mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.addCoverage", coverage.getId(),
+    mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.addCoverage", coverage.getId(),
         coverage.getTitle(), active, coverage.isRequestable());
   }
 
@@ -645,7 +646,7 @@ void Plugin::registerSidebarCallbacks() {
         auto end =
             csl::ogc::utils::timeToString(intervals.back().mFormat, intervals.back().mEndTime);
 
-        mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setTimeInfo", start, end);
+        mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setTimeInfo", start, end);
 
         mAllSettings->pTimeSpeed = 0.f;
         mTimeControl->setTime(
@@ -664,15 +665,15 @@ void Plugin::registerSidebarCallbacks() {
 
         mAllSettings->pTimeSpeed = 0.f;
 
-        boost::posix_time::ptime time =
-            cs::utils::convert::time::toPosix(mTimeControl->pSimulationTime.get());
+        std::chrono::utc_clock::time_point time =
+            cs::utils::convert::time::toUTC(mTimeControl->pSimulationTime.get());
 
         std::vector<csl::ogc::TimeInterval> intervals =
             mActiveCoverages[mActiveOverlay->getCenter()]->getSettings().mTimeIntervals;
 
         // Check if current time is in any interval
-        csl::ogc::TimeInterval   result;
-        boost::posix_time::ptime sampleStartTime = time;
+        csl::ogc::TimeInterval             result;
+        std::chrono::utc_clock::time_point sampleStartTime = time;
         if (csl::ogc::utils::timeInIntervals(sampleStartTime, intervals, result)) {
           if (sampleStartTime != time) {
             // timeInIntervals rounds down the time to the nearest timestep, so the
@@ -704,7 +705,7 @@ void Plugin::registerSidebarCallbacks() {
 
         // Time was not part of any interval, so the last interval, that lies before the current
         // time has to be found.
-        boost::posix_time::ptime temp = time;
+        std::chrono::utc_clock::time_point temp = time;
         for (auto const& interval : intervals) {
           if (time > interval.mEndTime) {
             temp = interval.mEndTime;
@@ -724,15 +725,15 @@ void Plugin::registerSidebarCallbacks() {
 
         mAllSettings->pTimeSpeed = 0.f;
 
-        boost::posix_time::ptime time =
-            cs::utils::convert::time::toPosix(mTimeControl->pSimulationTime.get());
+        std::chrono::utc_clock::time_point time =
+            cs::utils::convert::time::toUTC(mTimeControl->pSimulationTime.get());
 
         std::vector<csl::ogc::TimeInterval> intervals =
             mActiveCoverages[mActiveOverlay->getCenter()]->getSettings().mTimeIntervals;
 
         // Check if current time is in any interval
-        csl::ogc::TimeInterval   result;
-        boost::posix_time::ptime sampleStartTime = time;
+        csl::ogc::TimeInterval             result;
+        std::chrono::utc_clock::time_point sampleStartTime = time;
         if (csl::ogc::utils::timeInIntervals(sampleStartTime, intervals, result)) {
           if (sampleStartTime == result.mEndTime) {
             auto it = std::find(intervals.begin(), intervals.end(), result);
@@ -780,7 +781,7 @@ void Plugin::registerSidebarCallbacks() {
         auto end =
             csl::ogc::utils::timeToString(intervals.back().mFormat, intervals.back().mEndTime);
 
-        mGuiManager->getGui()->callJavascript("CosmoScout.wcsOverlays.setTimeInfo", start, end);
+        mGuiManager->getGui()->callJavaScript("CosmoScout.wcsOverlays.setTimeInfo", start, end);
 
         mAllSettings->pTimeSpeed = 0.f;
         mTimeControl->setTime(

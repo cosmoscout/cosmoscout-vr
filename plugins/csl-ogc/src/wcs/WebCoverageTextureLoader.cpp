@@ -11,10 +11,8 @@
 
 #include "../../../../src/cs-utils/filesystem.hpp"
 
-#include <boost/algorithm/string.hpp>
-#include <boost/range/algorithm/replace_copy_if.hpp>
-#include <curlpp/Infos.hpp>
-#include <curlpp/Options.hpp>
+#include <curlcpp/curl_easy.h>
+
 #include <fstream>
 
 namespace csl::ogc {
@@ -32,7 +30,7 @@ std::future<std::optional<GDALReader::Texture>> WebCoverageTextureLoader::loadTe
     WebCoverageService const& wcs, WebCoverage const& coverage, Request const& request,
     std::string const& coverageCache, bool saveToCache) {
   return mThreadPool.enqueue(
-      [=]() { return loadTexture(wcs, coverage, request, coverageCache, saveToCache); });
+      [=, this] { return loadTexture(wcs, coverage, request, coverageCache, saveToCache); });
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -40,13 +38,13 @@ std::future<std::optional<GDALReader::Texture>> WebCoverageTextureLoader::loadTe
 std::optional<GDALReader::Texture> WebCoverageTextureLoader::loadTexture(
     WebCoverageService const& wcs, WebCoverage const& coverage, Request const& request,
     std::string const& coverageCache, bool saveToCache) {
-  boost::filesystem::path cachePath = getCachePath(wcs, coverage, request, coverageCache);
+  std::filesystem::path cachePath = getCachePath(wcs, coverage, request, coverageCache);
 
   std::optional<std::stringstream> textureStream;
   GDALReader::Texture              texture;
 
-  if (saveToCache && boost::filesystem::exists(cachePath) &&
-      boost::filesystem::file_size(cachePath) > 0) {
+  if (saveToCache && std::filesystem::exists(cachePath) &&
+      std::filesystem::file_size(cachePath) > 0) {
     GDALReader::ReadTexture(texture, cachePath.string());
   } else {
     textureStream = requestTexture(wcs, coverage, request);
@@ -86,12 +84,13 @@ std::optional<std::stringstream> WebCoverageTextureLoader::requestTexture(
 
     std::stringstream out(std::ios_base::out | std::ios_base::in | std::ios_base::binary);
 
-    curlpp::Easy curlRequest;
-    curlRequest.setOpt(curlpp::options::Url(url));
-    curlRequest.setOpt(curlpp::options::WriteStream(&out));
-    curlRequest.setOpt(curlpp::options::NoSignal(true));
-    curlRequest.setOpt(curlpp::options::SslVerifyPeer(false));
-    curlRequest.setOpt(curlpp::options::FollowLocation(true));
+    curl::curl_ios<std::stringstream> stream(out);
+    curl::curl_easy                   curlRequest;
+
+    curlRequest.add<CURLOPT_URL>(url.c_str());
+    curlRequest.add<CURLOPT_NOSIGNAL>(true);
+    curlRequest.add<CURLOPT_SSL_VERIFYPEER>(false);
+    curlRequest.add<CURLOPT_FOLLOWLOCATION>(true);
 
     try {
       curlRequest.perform();
@@ -100,7 +99,7 @@ std::optional<std::stringstream> WebCoverageTextureLoader::requestTexture(
       continue;
     }
 
-    std::string contentType = curlpp::Info<CURLINFO_CONTENT_TYPE, std::string>::get(curlRequest);
+    std::string contentType = curlRequest.get_info<CURLINFO_CONTENT_TYPE>().get();
     // Remove suffix and parameter from content type
     size_t suffixPos    = contentType.find('+');
     size_t parameterPos = contentType.find(';');
@@ -144,19 +143,19 @@ std::optional<std::stringstream> WebCoverageTextureLoader::requestTexture(
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void WebCoverageTextureLoader::saveTextureToFile(
-    boost::filesystem::path const& file, std::stringstream const& data) {
+    std::filesystem::path const& file, std::stringstream const& data) {
   {
     std::unique_lock<std::mutex> lock(mTextureMutex);
 
-    if (boost::filesystem::exists(file) && boost::filesystem::file_size(file) == 0) {
-      boost::filesystem::remove(file);
+    if (std::filesystem::exists(file) && std::filesystem::file_size(file) == 0) {
+      std::filesystem::remove(file);
     }
 
-    auto cacheDirPath(boost::filesystem::absolute(file.parent_path()));
-    if (!(boost::filesystem::exists(file))) {
+    auto cacheDirPath(std::filesystem::absolute(file.parent_path()));
+    if (!(std::filesystem::exists(file))) {
       try {
         cs::utils::filesystem::createDirectoryRecursively(
-            cacheDirPath, boost::filesystem::perms::all_all);
+            cacheDirPath, std::filesystem::perms::all);
       } catch (std::exception& e) {
         logger().warn("Failed to create cache directory: '{}'!", e.what());
         return;
@@ -176,22 +175,25 @@ void WebCoverageTextureLoader::saveTextureToFile(
     out << data.rdbuf();
   }
 
-  boost::filesystem::perms filePerms =
-      boost::filesystem::perms::owner_read | boost::filesystem::perms::owner_write |
-      boost::filesystem::perms::group_read | boost::filesystem::perms::group_write |
-      boost::filesystem::perms::others_read | boost::filesystem::perms::others_write;
-  boost::filesystem::permissions(file, filePerms);
+  std::filesystem::perms filePerms =
+      std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+      std::filesystem::perms::group_read | std::filesystem::perms::group_write |
+      std::filesystem::perms::others_read | std::filesystem::perms::others_write;
+  std::filesystem::permissions(file, filePerms);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-boost::filesystem::path WebCoverageTextureLoader::getCachePath(WebCoverageService const& wcs,
+std::filesystem::path WebCoverageTextureLoader::getCachePath(WebCoverageService const& wcs,
     WebCoverage const& coverage, Request const& request, std::string const& coverageCache) {
 
   // Replace forbidden characters in coverage string before creating cache dir.
-  std::string coverageFixed;
-  boost::replace_copy_if(
-      coverage.getId(), std::back_inserter(coverageFixed), boost::is_any_of("*.,:[|]\""), '_');
+  std::string                coverageFixed = coverage.getId();
+  constexpr std::string_view forbidden     = "*.,:[|]\"";
+
+  std::ranges::replace_if(
+      coverageFixed, [forbidden](char c) { return forbidden.find(c) != std::string_view::npos; },
+      '_');
 
   // Set file format to three characters.
   std::string fileFormat = mMimeToExtension.at(request.mFormat.value_or("image/tiff"));
@@ -244,7 +246,7 @@ boost::filesystem::path WebCoverageTextureLoader::getCachePath(WebCoverageServic
 
   cacheFile << "." << fileFormat;
 
-  return boost::filesystem::path(cacheFile.str());
+  return std::filesystem::path(cacheFile.str());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

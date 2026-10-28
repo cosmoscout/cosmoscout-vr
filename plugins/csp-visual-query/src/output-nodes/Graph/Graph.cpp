@@ -8,7 +8,10 @@
 #include "Graph.hpp"
 
 #include "../../../../../src/cs-utils/filesystem.hpp"
-#include "../../types/CoverageContainer.hpp"
+
+#include "../../types/types.hpp"
+
+#include <variant>
 
 namespace csp::visualquery {
 

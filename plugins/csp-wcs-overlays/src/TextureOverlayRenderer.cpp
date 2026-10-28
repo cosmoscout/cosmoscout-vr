@@ -10,12 +10,14 @@
 
 #include "logger.hpp"
 
-#include "../../../src/cs-core/Settings.hpp"
-#include "../../../src/cs-core/SolarSystem.hpp"
-#include "../../../src/cs-core/TimeControl.hpp"
-#include "../../../src/cs-graphics/TextureLoader.hpp"
-#include "../../../src/cs-scene/IntersectableObject.hpp"
-#include "../../../src/cs-utils/utils.hpp"
+#include "../../../../src/cs-core/Settings.hpp"
+#include "../../../../src/cs-core/SolarSystem.hpp"
+#include "../../../../src/cs-core/TimeControl.hpp"
+#include "../../../../src/cs-core/GuiManager.hpp"
+#include "../../../../src/cs-gui/GuiItem.hpp"
+#include "../../../../src/cs-graphics/TextureLoader.hpp"
+#include "../../../../src/cs-scene/IntersectableObject.hpp"
+#include "../../../../src/cs-utils/utils.hpp"
 
 // VISTA includes
 #include <VistaInterProcComm/Connections/VistaByteBufferDeSerializer.h>
@@ -34,7 +36,7 @@
 #include <VistaOGLExt/VistaTexture.h>
 
 // Standard includes
-#include <boost/filesystem.hpp>
+#include <filesystem>
 #include <functional>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -54,7 +56,7 @@ TextureOverlayRenderer::TextureOverlayRenderer(std::string center,
     , mCenterName(std::move(center))
     , m_pSurfaceShader(new VistaGLSLShader())
     , mTransferFunction(std::make_unique<cs::graphics::ColorMap>(
-          boost::filesystem::path("../share/resources/transferfunctions/HeatLight.json")))
+          std::filesystem::path("../share/resources/transferfunctions/HeatLight.json")))
     , mSolarSystem(std::move(solarSystem))
     , mTimeControl(std::move(timeControl))
     , mGuiManager(std::move(guiManager))
@@ -350,7 +352,7 @@ void TextureOverlayRenderer::getTimeIndependentTexture(
     csl::ogc::WebCoverageTextureLoader::Request const& request) {
   if (mActiveWCSCoverage) {
     std::thread(std::function([this, request]() {
-      mGuiManager->getGui()->callJavascript(
+      mGuiManager->getGui()->callJavaScript(
           "CosmoScout.wcsOverlays.setCoverageSelectDisabled", true);
       std::optional<csl::ogc::GDALReader::Texture> texture = mTextureLoader.loadTexture(*mActiveWCS,
           *mActiveWCSCoverage, request, mPluginSettings->mCoverageCache.get(),
@@ -358,10 +360,10 @@ void TextureOverlayRenderer::getTimeIndependentTexture(
       if (texture.has_value()) {
         mUpdateTexture = true;
         mTexture       = texture.value();
-        mGuiManager->getGui()->callJavascript(
+        mGuiManager->getGui()->callJavaScript(
             "CosmoScout.wcsOverlays.setNumberOfBands", mTexture.mBands, 1);
       }
-      mGuiManager->getGui()->callJavascript(
+      mGuiManager->getGui()->callJavaScript(
           "CosmoScout.wcsOverlays.setCoverageSelectDisabled", false);
     })).detach();
   }
@@ -393,7 +395,7 @@ bool TextureOverlayRenderer::Do() {
 
   if (mActiveWCSCoverage && !mActiveWCSCoverage->getSettings().mTimeIntervals.empty()) {
     // Get the current time. Pre-fetch times are related to this.
-    auto time = cs::utils::convert::time::toPosix(mTimeControl->pSimulationTime.get());
+    auto time = cs::utils::convert::time::toUTC(mTimeControl->pSimulationTime.get());
 
     // Select WCS textures to be downloaded. If no pre-fetch is set, only select the texture for
     // the current timestep.
@@ -402,7 +404,7 @@ bool TextureOverlayRenderer::Do() {
       // Get the start time of the WCS sample.
       auto sampleStartTime =
           csl::ogc::utils::addDurationToTime(time, mCurrentInterval.mSampleDuration, preFetch);
-      sampleStartTime -= boost::posix_time::microseconds(time.time_of_day().fractional_seconds());
+      sampleStartTime = std::chrono::floor<std::chrono::milliseconds>(sampleStartTime);
       bool inInterval = csl::ogc::utils::timeInIntervals(
           sampleStartTime, mActiveWCSCoverage->getSettings().mTimeIntervals, mCurrentInterval);
 
@@ -440,7 +442,7 @@ bool TextureOverlayRenderer::Do() {
 
         if (texture.has_value()) {
           mTextures.insert(
-              std::pair<std::string, csl::ogc::GDALReader::Texture>(texIt->first, texture.value()));
+              std::pair(texIt->first, texture.value()));
         } else {
           mWrongTextures.emplace_back(texIt->first);
         }
@@ -452,9 +454,9 @@ bool TextureOverlayRenderer::Do() {
     }
 
     // Get the current time.
-    time = cs::utils::convert::time::toPosix(mTimeControl->pSimulationTime.get());
-    boost::posix_time::ptime sampleStartTime =
-        time - boost::posix_time::microseconds(time.time_of_day().fractional_seconds());
+    time = cs::utils::convert::time::toUTC(mTimeControl->pSimulationTime.get());
+    std::chrono::utc_clock::time_point sampleStartTime{
+        std::chrono::floor<std::chrono::milliseconds>(time)};
     bool inInterval = csl::ogc::utils::timeInIntervals(
         sampleStartTime, mActiveWCSCoverage->getSettings().mTimeIntervals, mCurrentInterval);
 
@@ -571,7 +573,7 @@ bool TextureOverlayRenderer::Do() {
           textureType, mTexture.mBuffer);
 
       // Texture encoded as json. Used to generate the histogram
-      mGuiManager->getGui()->callJavascript(
+      mGuiManager->getGui()->callJavaScript(
           "CosmoScout.wcsOverlays._transferFunction.setData", sampleJson);
     }
 
