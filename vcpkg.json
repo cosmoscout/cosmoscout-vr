@@ -4,7 +4,7 @@
   "version": "1.10.0",
   "description": "",
   "license": "MIT",
-  "maintainers": ["German Aerospace Center (DLR)"],
+  "maintainers": ["German Aerospace Center (DLR)", "University of Bremen"],
   "supports": "(windows & x64) | (linux & x64)",
   "dependencies": [
     "glew",
@@ -37,6 +37,7 @@
     "csl-node-editor",
     "csl-web-api",
     "csl-ogc",
+    "csp-vamex",
     "test"
   ],
   "features": {
@@ -51,6 +52,10 @@
     "csl-ogc": {
       "description": "OGC plugin",
       "dependencies": ["gdal"]
+    },
+    "csp-vamex": {
+      "description": "VaMEx plugin",
+      "dependencies": ["civetweb"]
     },
     "test": {
       "description": "Tests",

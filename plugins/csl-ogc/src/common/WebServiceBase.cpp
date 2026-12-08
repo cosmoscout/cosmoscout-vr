@@ -116,7 +116,7 @@ VistaXML::TiXmlElement* WebServiceBase::getCapabilities() {
       std::filesystem::path cacheFilePath(cacheDir / cacheFile);
 
       auto cacheDirAbs(std::filesystem::absolute(cacheDir));
-      if (!(std::filesystem::exists(cacheDirAbs))) {
+      if (!std::filesystem::exists(cacheDirAbs)) {
         try {
           cs::utils::filesystem::createDirectoryRecursively(cacheDirAbs);
         } catch (std::exception& e) {
