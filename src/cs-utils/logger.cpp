@@ -119,6 +119,7 @@ std::unique_ptr<spdlog::logger> createLogger(std::string const& name) {
 
   // See https://github.com/gabime/spdlog/wiki/3.-Custom-formatting for formatting options.
   logger->set_pattern("%^[%L] %n%$%v"); // NOLINT(clang-analyzer-cplusplus.Move)
+  getLoggerFileSink()->set_pattern("%Y-%m-%d %H:%M:%S.%f %^[%L] %n%$%v");
   logger->set_level(spdlog::level::trace);
 
   return logger;
