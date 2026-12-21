@@ -98,6 +98,7 @@ class CSL_TOOLS_EXPORT Mark : public IVistaOpenGLDraw, public Tool {
 
   glm::dvec3                       mPosition;
   double                           mScale = 1.0;
+  double                           mHeight = 0.0;
   std::unique_ptr<VistaGLSLShader> mShader;
 
   struct {

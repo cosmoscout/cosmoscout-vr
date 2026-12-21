@@ -330,6 +330,10 @@ class CS_CORE_EXPORT Settings {
 
   std::optional<GuiPosition> mGuiPosition;
 
+  /// The logo to be displayed in the lower right corner of the user interface.
+  utils::DefaultProperty<std::string> mLogo{"img/dlr_logo.png"};
+  utils::DefaultProperty<uint32_t> mLogoHeight{100};
+
   /// These set the loglevel for the output to the log file, console and on-screen output
   /// respectively.
   /// trace:    Critical messages, errors, warnings, info, debug and trace messages.

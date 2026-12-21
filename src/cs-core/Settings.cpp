@@ -403,6 +403,8 @@ void from_json(nlohmann::json const& j, Settings& o) {
   Settings::deserialize(j, "spiceKernel", o.pSpiceKernel);
   Settings::deserialize(j, "sceneScale", o.mSceneScale);
   Settings::deserialize(j, "guiPosition", o.mGuiPosition);
+  Settings::deserialize(j, "logo", o.mLogo);
+  Settings::deserialize(j, "logoHeight", o.mLogoHeight);
   Settings::deserialize(j, "graphics", o.mGraphics);
   Settings::deserialize(j, "enableUserInterface", o.pEnableUserInterface);
   Settings::deserialize(j, "enableMouseRay", o.pEnableMouseRay);
@@ -428,6 +430,8 @@ void to_json(nlohmann::json& j, Settings const& o) {
   Settings::serialize(j, "spiceKernel", o.pSpiceKernel);
   Settings::serialize(j, "sceneScale", o.mSceneScale);
   Settings::serialize(j, "guiPosition", o.mGuiPosition);
+  Settings::serialize(j, "logo", o.mLogo);
+  Settings::serialize(j, "logoHeight", o.mLogoHeight);
   Settings::serialize(j, "graphics", o.mGraphics);
   Settings::serialize(j, "enableUserInterface", o.pEnableUserInterface);
   Settings::serialize(j, "enableMouseRay", o.pEnableMouseRay);

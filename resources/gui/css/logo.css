@@ -6,9 +6,9 @@ SPDX-License-Identifier: MIT
 #logo {
   position: absolute;
   right: 25px;
-  bottom: 0px;
-  width: 200px;
-  height: 90px;
+  bottom: 25px;
+  height: 100px;
+  width: fit-content;
   transform-origin: 0 0;
   opacity: 0.75;
   -webkit-perspective: 120px;
@@ -16,17 +16,15 @@ SPDX-License-Identifier: MIT
 }
 
 #logo-image {
-  position: absolute;
-  background-image: url("../img/UHB_Logo_Web_RGB.png");
-  width: 200px;
-  height: 72px;
+  display: block;
+  max-height: 100%;
+  width: auto;
   animation: rotate 50s ease-in-out infinite;
   -webkit-animation: rotate 50s ease-in-out infinite;
 }
 
 /* #logo-text {
   position: absolute;
-  background-image: url("../img/dlr_name.png");
   width: 100px;
   height: 83px;
 } */

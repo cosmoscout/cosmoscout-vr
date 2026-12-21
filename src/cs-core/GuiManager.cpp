@@ -148,6 +148,10 @@ GuiManager::GuiManager(
     version += ")";
   }
 
+  mCosmoScoutGui->callJavaScript("CosmoScout.logo.setLogo", mSettings->mLogo.get());
+  mCosmoScoutGui->callJavaScript(
+      "CosmoScout.logo.setHeight", std::format("{}px", mSettings->mLogoHeight.get()));
+
   mCosmoScoutGui->callJavaScript("CosmoScout.loadingScreen.setVersion", version);
 
   // Restore history from saved file. Currently we don't update the history when reloading a

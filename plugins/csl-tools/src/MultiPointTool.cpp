@@ -143,7 +143,7 @@ void MultiPointTool::update() {
 
   // This seems to be the first time the tool is moved, so we have to store the distance to the
   // observer so that we can scale the tool later based on the observer's position.
-  if (pScaleDistance.get() < 0) {
+  if (!mPoints.empty() && pScaleDistance.get() < 0) {
     auto object = mSolarSystem->getObject(getObjectName());
 
     pScaleDistance =

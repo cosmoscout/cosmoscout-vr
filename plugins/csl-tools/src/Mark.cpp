@@ -137,6 +137,13 @@ void Mark::update() {
 
   auto object = mSolarSystem->getObject(getObjectName());
 
+  if (object && object->getSurface()->getHeight(pLngLat.get()) != mHeight) {
+    mHeight = object->getSurface()->getHeight(pLngLat.get());
+    updatePosition(pLngLat.get(), pElevation.get(), pElevationMode.get(),
+        mSettings->mGraphics.pHeightScale.get());
+    pLngLat.touch();
+  }
+
   // This seems to be the first time the tool is moved, so we have to store the distance to the
   // observer so that we can scale the tool later based on the observer's position.
   if (pScaleDistance.get() < 0) {
