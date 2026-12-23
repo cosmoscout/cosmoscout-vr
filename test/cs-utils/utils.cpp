@@ -30,6 +30,9 @@ TEST_CASE("cs::utils::contains(std::string, std::string)") {
 
 TEST_CASE("cs::utils::toString") {
   CHECK_EQ(toString(5), "5");
+  CHECK_EQ(toString(std::string("\b\f\n\r\t\\\"\x01", 8)),
+      "\"\\b\\f\\n\\r\\t\\\\\\\"\\u0001\"");
+  CHECK_EQ(toString(std::string("\xC3\xA9", 2)), std::string("\"\xC3\xA9\"", 4));
 }
 
 TEST_CASE("cs::utils::startsWith") {

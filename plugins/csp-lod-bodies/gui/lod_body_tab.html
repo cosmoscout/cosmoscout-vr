@@ -38,6 +38,43 @@ SPDX-License-Identifier: MIT
   </div>
 </div>
 
+<div class="strike">
+  <span>Runtime Layer Editors</span>
+</div>
+
+<div class="row mb-1">
+  <div class="col-12">
+    <button id="lodbodies-refresh-maps" type="button" class="btn btn-secondary btn-sm">
+      Refresh map layers
+    </button>
+    <span id="lodbodies-map-discovery-status" class="small"></span>
+  </div>
+</div>
+
+<div class="row mb-1">
+  <div class="col-12">
+    <strong>Image layers</strong>
+    <input id="lodbodies-img-layer-name" type="text" class="form-control form-control-sm mt-1 mb-1"
+      placeholder="Name this image layer set" />
+    <div id="lodbodies-img-available-layers" style="max-height: 180px; overflow-y: auto;"></div>
+    <button id="lodbodies-img-combine-layers" type="button" class="btn btn-secondary btn-sm mt-1" disabled>
+      Save image layer set
+    </button>
+  </div>
+</div>
+
+<div class="row mb-2 mt-2">
+  <div class="col-12">
+    <strong>Elevation model</strong>
+    <input id="lodbodies-dem-layer-name" type="text" class="form-control form-control-sm mt-1 mb-1"
+      placeholder="Name this elevation model" />
+    <div id="lodbodies-dem-available-layers" style="max-height: 180px; overflow-y: auto;"></div>
+    <button id="lodbodies-dem-combine-layers" type="button" class="btn btn-secondary btn-sm mt-1" disabled>
+      Save elevation model
+    </button>
+    <small class="d-block mt-1">Layer order is top to bottom; use the arrows to reorder.</small>
+  </div>
+</div>
 
 <div class="strike">
   <span>Color Mapping</span>

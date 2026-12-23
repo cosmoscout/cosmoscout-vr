@@ -370,6 +370,29 @@ class GuiApi extends IApi {
   }
 
   /**
+   * Moves an element one position among its siblings.
+   *
+   * @param element {HTMLElement} Element to move
+   * @param direction {string} Either 'up' or 'down'
+   */
+  moveElement(element, direction) {
+    if (!(element instanceof HTMLElement) || (direction !== 'up' && direction !== 'down')) {
+      return;
+    }
+
+    const sibling = direction === 'up' ? element.previousElementSibling : element.nextElementSibling;
+    if (sibling === null || element.parentElement === null) {
+      return;
+    }
+
+    if (direction === 'up') {
+      element.parentElement.insertBefore(element, sibling);
+    } else {
+      element.parentElement.insertBefore(sibling, element);
+    }
+  }
+
+  /**
    * Toggle the class hidden on the given element.
    *
    * @param element {string|HTMLElement} Element or selector

@@ -484,7 +484,8 @@ void WebView::resolvePromise(double promiseID, std::string const& value) const {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void WebView::rejectPromise(double promiseID, std::string const& message) const {
-  executeJavaScript(std::format("CosmoScout.rejectNativePromise({}, {});", promiseID, message));
+  executeJavaScript(
+      std::format("CosmoScout.rejectNativePromise({}, {});", promiseID, utils::toString(message)));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -13,8 +13,17 @@
 
 #include "TileDataType.hpp"
 #include "TileSourceWebMapService.hpp"
+#include "WMSCapabilities.hpp"
+
+#include "../../../src/cs-utils/ThreadPool.hpp"
 
 #include <glm/gtc/constants.hpp>
+#include <chrono>
+#include <future>
+#include <map>
+#include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 class VistaOpenGLNode;
@@ -110,10 +119,13 @@ class Plugin : public cs::core::PluginBase {
 
     /// A single data set containing either elevation or image data.
     struct Dataset {
-      std::string mURL;        ///< The URL of the mapserver including the "SERVICE=wms" parameter.
-      std::string mCopyright;  ///< The copyright holder of the data set (also shown in the UI).
-      std::string mLayers;     ///< A comma,seperated list of WMS layers.
+      std::string mURL;       ///< The URL of the mapserver including the "SERVICE=wms" parameter.
+      std::string mCopyright; ///< The copyright holder of the data set (also shown in the UI).
+      std::string mLayers;    ///< A comma,seperated list of WMS layers.
       uint32_t    mMaxLevel{}; ///< The maximum quadtree depth to load.
+
+      std::string mSourceDataset; ///< Configured dataset used for layer discovery/combinations.
+      bool        mIsLayerCombination{}; ///< Whether this dataset was composed at runtime.
     };
 
     /// The startup settings for a planet.
@@ -135,6 +147,11 @@ class Plugin : public cs::core::PluginBase {
   void onLoad();
   void onSave();
   void unregisterBody(std::string const& name);
+  void refreshAvailableMaps();
+  void processAvailableMaps();
+  void updateLayerSelectionUI(std::shared_ptr<LodBody> const& body) const;
+  void combineLayers(bool isElevation, std::string const& sourceName,
+      std::string const& combinationName, std::string const& layersJSON);
 
   Settings::Body& getBodySettings(std::shared_ptr<LodBody> const& body) const;
   void setImageSource(std::shared_ptr<LodBody> const& body, std::string const& name) const;
@@ -143,6 +160,23 @@ class Plugin : public cs::core::PluginBase {
   std::shared_ptr<Settings>                       mPluginSettings = std::make_shared<Settings>();
   std::shared_ptr<GLResources>                    mGLResources;
   std::map<std::string, std::shared_ptr<LodBody>> mLodBodies;
+  struct PendingDiscovery {
+    std::string                        mBodyName;
+    std::string                        mSourceName;
+    std::string                        mURL;
+    bool                               mIsElevation{};
+    std::future<std::vector<WMSLayer>> mFuture;
+  };
+
+  struct AvailableLayerCatalog {
+    std::string           mURL;
+    std::vector<WMSLayer> mLayers;
+  };
+
+  cs::utils::ThreadPool mDiscoveryThreadPool{2};
+  std::vector<PendingDiscovery> mPendingDiscoveries;
+  std::map<std::tuple<std::string, bool, std::string>, AvailableLayerCatalog> mAvailableLayers;
+  std::chrono::steady_clock::time_point mNextDiscoveryTime{};
   float                                           mAutoLod{};
 
   int mActiveObjectConnection = -1;

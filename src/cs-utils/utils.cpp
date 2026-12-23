@@ -74,12 +74,34 @@ std::string toString(double const& v) {
 
 template <>
 std::string toString(std::string const& v) {
-  std::string tmp(v);
+  constexpr char hexDigits[] = "0123456789abcdef";
+  std::string    result;
+  result.reserve(v.size() + 2);
+  result.push_back('"');
 
-  replaceString(tmp, "\"", "\\\"");
-  replaceString(tmp, "\n", "\\n");
+  for (char value : v) {
+    auto character = static_cast<unsigned char>(value);
+    switch (character) {
+    case '"': result += "\\\""; break;
+    case '\\': result += "\\\\"; break;
+    case '\b': result += "\\b"; break;
+    case '\f': result += "\\f"; break;
+    case '\n': result += "\\n"; break;
+    case '\r': result += "\\r"; break;
+    case '\t': result += "\\t"; break;
+    default:
+      if (character < 0x20) {
+        result += "\\u00";
+        result.push_back(hexDigits[character >> 4]);
+        result.push_back(hexDigits[character & 0x0F]);
+      } else {
+        result.push_back(static_cast<char>(character));
+      }
+    }
+  }
 
-  return "\"" + tmp + "\"";
+  result.push_back('"');
+  return result;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

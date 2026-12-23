@@ -7,6 +7,7 @@
 
 #include "Plugin.hpp"
 
+#include "DatasetDiscovery.hpp"
 #include "LodBody.hpp"
 #include "logger.hpp"
 
@@ -16,6 +17,9 @@
 #include "../../../src/cs-utils/FrameStats.hpp"
 #include "../../../src/cs-utils/convert.hpp"
 #include "../../../src/cs-utils/logger.hpp"
+
+#include <algorithm>
+#include <stdexcept>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -40,6 +44,12 @@ void from_json(nlohmann::json const& j, Plugin::Settings::Dataset& o) {
   cs::core::Settings::deserialize(j, "layers", o.mLayers);
   cs::core::Settings::deserialize(j, "maxLevel", o.mMaxLevel);
   cs::core::Settings::deserialize(j, "url", o.mURL);
+  if (auto const source = j.find("sourceDataset"); source != j.end()) {
+    source->get_to(o.mSourceDataset);
+  }
+  if (auto const combination = j.find("isLayerCombination"); combination != j.end()) {
+    combination->get_to(o.mIsLayerCombination);
+  }
 }
 
 void to_json(nlohmann::json& j, Plugin::Settings::Dataset const& o) {
@@ -47,6 +57,8 @@ void to_json(nlohmann::json& j, Plugin::Settings::Dataset const& o) {
   cs::core::Settings::serialize(j, "layers", o.mLayers);
   cs::core::Settings::serialize(j, "maxLevel", o.mMaxLevel);
   cs::core::Settings::serialize(j, "url", o.mURL);
+  cs::core::Settings::serialize(j, "sourceDataset", o.mSourceDataset);
+  cs::core::Settings::serialize(j, "isLayerCombination", o.mIsLayerCombination);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -302,6 +314,16 @@ void Plugin::init() {
         }
       }));
 
+  mGuiManager->getGui()->registerCallback("lodBodies.refreshMaps",
+      "Refresh the available image and elevation layers from configured map servers.",
+      std::function([this] { refreshAvailableMaps(); }));
+  mGuiManager->getGui()->registerCallback("lodBodies.combineLayers",
+      "Create or update a named layer selection from one configured map server.",
+      std::function([this](bool isElevation, std::string&& sourceName,
+          std::string&& combinationName, std::string&& layersJSON) {
+        combineLayers(isElevation, sourceName, combinationName, layersJSON);
+      }));
+
   mActiveObjectConnection = mSolarSystem->pActiveObject.connectAndTouch(
       [this](std::shared_ptr<const cs::scene::CelestialObject> const& body) {
         bool tabEnabled = false;
@@ -319,9 +341,15 @@ void Plugin::init() {
                 "CosmoScout.gui.clearDropdown", "lodBodies.setTilesDem");
             mGuiManager->getGui()->callJavaScript("CosmoScout.gui.addDropdownValue",
                 "lodBodies.setTilesImg", "None", "None", "false");
+            mGuiManager->getGui()->callJavaScript("CosmoScout.gui.addDropdownValue",
+                "lodBodies.setTilesDem", "None", "None", "false");
 
             auto const& settings = getBodySettings(lodBody);
             for (auto const& source : settings.mImgDatasets) {
+              if (!isDatasetVisibleInDropdown(
+                      source.first, source.second, settings.mActiveImgDataset)) {
+                continue;
+              }
               bool active = source.first == settings.mActiveImgDataset;
               mGuiManager->getGui()->callJavaScript("CosmoScout.gui.addDropdownValue",
                   "lodBodies.setTilesImg", source.first, source.first, active);
@@ -332,6 +360,10 @@ void Plugin::init() {
             }
 
             for (auto const& source : settings.mDemDatasets) {
+              if (!isDatasetVisibleInDropdown(
+                      source.first, source.second, settings.mActiveDemDataset)) {
+                continue;
+              }
               bool active = source.first == settings.mActiveDemDataset;
               mGuiManager->getGui()->callJavaScript("CosmoScout.gui.addDropdownValue",
                   "lodBodies.setTilesDem", source.first, source.first, active);
@@ -340,6 +372,8 @@ void Plugin::init() {
                     "CosmoScout.lodBodies.setElevationDataCopyright", source.second.mCopyright);
               }
             }
+
+            updateLayerSelectionUI(lodBody);
           }
         }
 
@@ -420,6 +454,8 @@ void Plugin::deInit() {
   mGuiManager->getGui()->unregisterCallback("lodBodies.setTerrainProjectionMode2");
   mGuiManager->getGui()->unregisterCallback("lodBodies.setTilesImg");
   mGuiManager->getGui()->unregisterCallback("lodBodies.setTilesDem");
+  mGuiManager->getGui()->unregisterCallback("lodBodies.refreshMaps");
+  mGuiManager->getGui()->unregisterCallback("lodBodies.combineLayers");
 
   logger().info("Unloading done.");
 }
@@ -427,6 +463,11 @@ void Plugin::deInit() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void Plugin::update() {
+  processAvailableMaps();
+  if (std::chrono::steady_clock::now() >= mNextDiscoveryTime) {
+    refreshAvailableMaps();
+  }
+
   if (mPluginSettings->mAutoLOD.get()) {
 
     double minLODFactor = mPluginSettings->mAutoLODRange.get().x;
@@ -463,6 +504,9 @@ void Plugin::onLoad() {
 
   // Read settings from JSON.
   from_json(mAllSettings->mPlugins.at("csp-lod-bodies"), *mPluginSettings);
+  for (auto& body : mPluginSettings->mBodies) {
+    synchronizeDiscoveredDatasetMetadata(body.second);
+  }
 
   // For now, we cannot re-create the GLResources.
   if (!mGLResources) {
@@ -540,6 +584,7 @@ void Plugin::onLoad() {
   }
 
   mSolarSystem->pActiveObject.touch(mActiveObjectConnection);
+  mNextDiscoveryTime = std::chrono::steady_clock::now();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -575,6 +620,13 @@ void Plugin::setImageSource(std::shared_ptr<LodBody> const& body, std::string co
     settings.mActiveImgDataset = "None";
   } else {
     auto dataset = settings.mImgDatasets.find(name);
+    if (settings.mImgDatasets.empty()) {
+      body->setIMGtileSource(nullptr, 0);
+      mGuiManager->getGui()->callJavaScript("CosmoScout.lodBodies.setMapDataCopyright", "");
+      settings.mActiveImgDataset = "None";
+      updateLayerSelectionUI(body);
+      return;
+    }
     if (dataset == settings.mImgDatasets.end()) {
       logger().warn("Cannot set image dataset '{}': There is no dataset defined with this name! "
                     "Using first dataset instead...",
@@ -596,6 +648,247 @@ void Plugin::setImageSource(std::shared_ptr<LodBody> const& body, std::string co
     mGuiManager->getGui()->callJavaScript(
         "CosmoScout.lodBodies.setMapDataCopyright", dataset->second.mCopyright);
   }
+
+  updateLayerSelectionUI(body);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Plugin::refreshAvailableMaps() {
+  mNextDiscoveryTime = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+  size_t scheduled = 0;
+
+  auto schedule = [&](std::string const& bodyName, auto const& datasets, bool isElevation) {
+    for (auto const& [sourceName, source] : datasets) {
+      if (!isDatasetEligibleForDiscovery(source)) {
+        continue;
+      }
+
+      auto const isPending = std::find_if(mPendingDiscoveries.begin(), mPendingDiscoveries.end(),
+          [&](PendingDiscovery const& pending) {
+            return pending.mBodyName == bodyName && pending.mSourceName == sourceName &&
+                   pending.mIsElevation == isElevation && pending.mURL == source.mURL;
+          });
+      if (isPending != mPendingDiscoveries.end()) {
+        continue;
+      }
+
+      auto const url = source.mURL;
+      mPendingDiscoveries.push_back({bodyName, sourceName, url, isElevation,
+          mDiscoveryThreadPool.enqueue([url] { return WMSCapabilities::fetch(url); })});
+      ++scheduled;
+    }
+  };
+
+  for (auto const& [bodyName, body] : mPluginSettings->mBodies) {
+    schedule(bodyName, body.mImgDatasets, false);
+    schedule(bodyName, body.mDemDatasets, true);
+  }
+
+  if (scheduled > 0 || !mPendingDiscoveries.empty()) {
+    mGuiManager->getGui()->callJavaScript(
+        "CosmoScout.lodBodies.setDiscoveryStatus",
+        "Checking configured image and elevation map servers...");
+  } else {
+    mGuiManager->getGui()->callJavaScript("CosmoScout.lodBodies.setDiscoveryStatus",
+        "No matching online image or elevation map servers are configured.");
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Plugin::processAvailableMaps() {
+  size_t completed = 0;
+  size_t failed    = 0;
+
+  auto pending = mPendingDiscoveries.begin();
+  while (pending != mPendingDiscoveries.end()) {
+    if (pending->mFuture.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+      ++pending;
+      continue;
+    }
+
+    auto discovery = std::move(*pending);
+    pending        = mPendingDiscoveries.erase(pending);
+
+    std::vector<WMSLayer> layers;
+    try {
+      layers = discovery.mFuture.get();
+    } catch (std::exception const& error) {
+      logger().warn("Could not discover WMS layers for '{}' on '{}': {}", discovery.mSourceName,
+          discovery.mBodyName, error.what());
+      ++failed;
+      continue;
+    }
+
+    auto bodySettings = mPluginSettings->mBodies.find(discovery.mBodyName);
+    if (bodySettings == mPluginSettings->mBodies.end()) {
+      continue;
+    }
+
+    auto& datasets = discovery.mIsElevation ? bodySettings->second.mDemDatasets :
+                                              bodySettings->second.mImgDatasets;
+    auto source = datasets.find(discovery.mSourceName);
+    if (source == datasets.end() ||
+        !isDatasetEligibleForDiscovery(source->second) || source->second.mURL != discovery.mURL ||
+        mLodBodies.find(discovery.mBodyName) == mLodBodies.end()) {
+      continue;
+    }
+
+    layers = filterWMSLayersForChannel(std::move(layers), discovery.mIsElevation);
+    mAvailableLayers[{discovery.mBodyName, discovery.mIsElevation, discovery.mSourceName}] =
+        {discovery.mURL, std::move(layers)};
+    ++completed;
+  }
+
+  if (completed == 0 && failed == 0) {
+    return;
+  }
+
+  std::string status = "Map catalogs refreshed for " + std::to_string(completed) + " server" +
+                       (completed == 1 ? "." : "s.");
+  if (failed > 0) {
+    status += " " + std::to_string(failed) + " server" + (failed == 1 ? "" : "s") +
+              " could not be reached; existing choices were kept.";
+  }
+  mGuiManager->getGui()->callJavaScript("CosmoScout.lodBodies.setDiscoveryStatus", status);
+  mSolarSystem->pActiveObject.touch(mActiveObjectConnection);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Plugin::updateLayerSelectionUI(std::shared_ptr<LodBody> const& body) const {
+  auto const bodyIt = std::find_if(
+      mLodBodies.begin(), mLodBodies.end(), [&](auto const& entry) { return entry.second == body; });
+  if (bodyIt == mLodBodies.end()) {
+    return;
+  }
+
+  auto const& settings = getBodySettings(body);
+  auto update = [&](bool isElevation) {
+    auto const& datasets = isElevation ? settings.mDemDatasets : settings.mImgDatasets;
+    auto const& activeName =
+        isElevation ? settings.mActiveDemDataset : settings.mActiveImgDataset;
+    auto const dataset = datasets.find(activeName);
+    std::string sourceName;
+    std::string combinationName;
+    nlohmann::json layers         = nlohmann::json::array();
+    nlohmann::json selectedLayers = nlohmann::json::array();
+
+    if (dataset != datasets.end()) {
+      sourceName = dataset->second.mSourceDataset.empty() ? dataset->first :
+                                                            dataset->second.mSourceDataset;
+      if (dataset->second.mIsLayerCombination) {
+        combinationName = dataset->first;
+      }
+
+      auto remaining = dataset->second.mLayers;
+      size_t start   = 0;
+      while (start < remaining.size()) {
+        auto const end = remaining.find(',', start);
+        selectedLayers.push_back(remaining.substr(start,
+            end == std::string::npos ? std::string::npos : end - start));
+        if (end == std::string::npos) {
+          break;
+        }
+        start = end + 1;
+      }
+
+      auto const available = mAvailableLayers.find(
+          {bodyIt->first, isElevation, sourceName});
+      auto const source = datasets.find(sourceName);
+      if (available != mAvailableLayers.end() && source != datasets.end() &&
+          available->second.mURL == source->second.mURL &&
+          isDatasetEligibleForDiscovery(source->second)) {
+        for (auto const& layer : available->second.mLayers) {
+          layers.push_back({{"name", layer.mName}, {"title", layer.mTitle}});
+        }
+      }
+    }
+
+    mGuiManager->getGui()->callJavaScript("CosmoScout.lodBodies.setAvailableLayers", isElevation,
+        sourceName, layers.dump(), combinationName, selectedLayers.dump());
+  };
+
+  update(false);
+  update(true);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void Plugin::combineLayers(bool isElevation, std::string const& sourceName,
+    std::string const& requestedName, std::string const& layersJSON) {
+  if (!mSolarSystem->pActiveObject.get()) {
+    throw std::invalid_argument("No active body is selected.");
+  }
+
+  auto body = std::dynamic_pointer_cast<LodBody>(
+      mSolarSystem->pActiveObject.get()->getSurface());
+  if (!body) {
+    throw std::invalid_argument("The active body does not support map layers.");
+  }
+
+  auto bodyEntry = std::find_if(
+      mLodBodies.begin(), mLodBodies.end(), [&](auto const& entry) { return entry.second == body; });
+  if (bodyEntry == mLodBodies.end()) {
+    throw std::invalid_argument("The active body's map settings are unavailable.");
+  }
+
+  auto& settings = getBodySettings(body);
+  auto& datasets = isElevation ? settings.mDemDatasets : settings.mImgDatasets;
+  auto  source   = datasets.find(sourceName);
+  if (source == datasets.end() || !isDatasetEligibleForDiscovery(source->second)) {
+    throw std::invalid_argument("The selected map server is no longer available for this channel.");
+  }
+
+  auto const& activeName = isElevation ? settings.mActiveDemDataset : settings.mActiveImgDataset;
+  auto const  activeDataset = datasets.find(activeName);
+  auto const activeSourceName = activeDataset == datasets.end()
+                                    ? std::string{}
+                                    : (activeDataset->second.mSourceDataset.empty()
+                                              ? activeDataset->first
+                                              : activeDataset->second.mSourceDataset);
+  if (activeSourceName != sourceName) {
+    throw std::invalid_argument(
+        "Select a dataset from this server before combining its layers.");
+  }
+
+  auto available = mAvailableLayers.find(
+      {bodyEntry->first, isElevation, sourceName});
+  if (available == mAvailableLayers.end() || available->second.mURL != source->second.mURL) {
+    throw std::invalid_argument("Refresh the map catalog before combining layers.");
+  }
+
+  auto const selected = nlohmann::json::parse(layersJSON);
+  if (!selected.is_array()) {
+    throw std::invalid_argument("The selected map layers are invalid.");
+  }
+
+  std::vector<std::string> layerNames;
+  for (auto const& layer : selected) {
+    if (!layer.is_string()) {
+      throw std::invalid_argument("The selected map layers are invalid.");
+    }
+    layerNames.push_back(layer.get<std::string>());
+  }
+
+  auto layers = makeWMSLayerList(layerNames, available->second.mLayers);
+  auto combinationName = validateLayerCombinationName(requestedName, datasets, sourceName);
+
+  auto combined = source->second;
+  combined.mLayers             = std::move(layers);
+  combined.mSourceDataset     = sourceName;
+  combined.mIsLayerCombination = true;
+  datasets[combinationName] = std::move(combined);
+
+  if (isElevation) {
+    setElevationSource(body, combinationName);
+  } else {
+    setImageSource(body, combinationName);
+  }
+  mGuiManager->getGui()->callJavaScript("CosmoScout.lodBodies.setDiscoveryStatus",
+      "Saved layer set '" + combinationName + "'.");
+  mSolarSystem->pActiveObject.touch(mActiveObjectConnection);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -604,6 +897,14 @@ void Plugin::setElevationSource(
     std::shared_ptr<LodBody> const& body, std::string const& name) const {
 
   auto& settings = getBodySettings(body);
+  if (name == "None" || settings.mDemDatasets.empty()) {
+    body->setDEMtileSource(nullptr, 0);
+    settings.mActiveDemDataset = "None";
+    mGuiManager->getGui()->callJavaScript("CosmoScout.lodBodies.setElevationDataCopyright", "");
+    updateLayerSelectionUI(body);
+    return;
+  }
+
   auto  dataset  = settings.mDemDatasets.find(name);
   if (dataset == settings.mDemDatasets.end()) {
     logger().warn("Cannot set elevation dataset '{}': There is no dataset defined with this name! "
@@ -625,6 +926,7 @@ void Plugin::setElevationSource(
 
   mGuiManager->getGui()->callJavaScript(
       "CosmoScout.lodBodies.setElevationDataCopyright", dataset->second.mCopyright);
+  updateLayerSelectionUI(body);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
